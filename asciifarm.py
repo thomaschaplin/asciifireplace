@@ -30,26 +30,25 @@ GROUND_FRACTION = 0.20   # bottom 20% of screen is ground
 MIN_COLS = 80
 MIN_ROWS = 24
 
-# Color key → (fg, bg) using curses color names
+# Color key → (fg, bg)  bg=-1 means terminal default (no background color)
 COLOR_DEFS = {
-    "SKY":     (curses.COLOR_CYAN,    curses.COLOR_BLUE),
-    "GROUND":  (curses.COLOR_GREEN,   curses.COLOR_GREEN),
-    "DIRT":    (curses.COLOR_YELLOW,  curses.COLOR_BLACK),
-    "SUN":     (curses.COLOR_YELLOW,  curses.COLOR_BLUE),
-    "CLOUD":   (curses.COLOR_WHITE,   curses.COLOR_BLUE),
-    "BARN":    (curses.COLOR_RED,     curses.COLOR_BLACK),
-    "HAY":     (curses.COLOR_YELLOW,  curses.COLOR_BLACK),
-    "ANIMAL":  (curses.COLOR_WHITE,   curses.COLOR_BLACK),
-    "COW":     (curses.COLOR_WHITE,   curses.COLOR_BLACK),
-    "HORSE":   (curses.COLOR_YELLOW,  curses.COLOR_BLACK),
-    "DONKEY":  (curses.COLOR_WHITE,   curses.COLOR_BLACK),
-    "SHEEP":   (curses.COLOR_WHITE,   curses.COLOR_BLACK),
-    "DUCK":    (curses.COLOR_YELLOW,  curses.COLOR_BLACK),
-    "CHICKEN": (curses.COLOR_WHITE,   curses.COLOR_BLACK),
-    "TRACTOR": (curses.COLOR_YELLOW,  curses.COLOR_BLACK),
-    "FARMER":  (curses.COLOR_CYAN,    curses.COLOR_BLACK),
-    "FENCE":   (curses.COLOR_YELLOW,  curses.COLOR_BLACK),
-    "GRASS":   (curses.COLOR_GREEN,   curses.COLOR_BLACK),
+    "SUN":     (curses.COLOR_YELLOW,  -1),
+    "CLOUD":   (curses.COLOR_WHITE,   -1),
+    "BARN":    (curses.COLOR_RED,     -1),
+    "HAY":     (curses.COLOR_YELLOW,  -1),
+    "PIG":     (curses.COLOR_MAGENTA, -1),
+    "COW":     (curses.COLOR_WHITE,   -1),
+    "HORSE":   (curses.COLOR_YELLOW,  -1),
+    "DONKEY":  (curses.COLOR_WHITE,   -1),
+    "SHEEP":   (curses.COLOR_WHITE,   -1),
+    "DUCK":    (curses.COLOR_YELLOW,  -1),
+    "CHICKEN": (curses.COLOR_WHITE,   -1),
+    "GOAT":    (curses.COLOR_WHITE,   -1),
+    "RABBIT":  (curses.COLOR_WHITE,   -1),
+    "TRACTOR": (curses.COLOR_YELLOW,  -1),
+    "FARMER":  (curses.COLOR_CYAN,    -1),
+    "FENCE":   (curses.COLOR_YELLOW,  -1),
+    "GRASS":   (curses.COLOR_GREEN,   -1),
 }
 
 # ---------------------------------------------------------------------------
@@ -245,15 +244,6 @@ class AnimationEngine:
     # Rendering
     # ------------------------------------------------------------------
 
-    def _draw_sky(self):
-        """Fill sky rows with sky color."""
-        sky_attr = self._color("SKY")
-        for row in range(self._ground_row):
-            try:
-                self.stdscr.addstr(row, 0, " " * self._cols, sky_attr)
-            except curses.error:
-                pass
-
     def _draw_sun(self):
         """Draw the sun in the top-right area."""
         sun_text = SUN["frames"][0]
@@ -287,13 +277,6 @@ class AnimationEngine:
         if grass_row < rows:
             try:
                 self.stdscr.addstr(grass_row, 0, "~" * cols, self._color("GRASS"))
-            except curses.error:
-                pass
-
-        # Dirt fill for remaining ground rows
-        for row in range(grass_row + 1, rows):
-            try:
-                self.stdscr.addstr(row, 0, " " * cols, self._color("DIRT"))
             except curses.error:
                 pass
 
@@ -380,7 +363,6 @@ class AnimationEngine:
 
             # --- Draw background ---
             self.stdscr.erase()
-            self._draw_sky()
             self._draw_sun()
 
             # Update & draw clouds / static elements
