@@ -1,0 +1,518 @@
+#!/usr/bin/perl -w
+#############################################################################
+# asciifarm - Terminal farm animation
+# Inspired by asciiquarium (https://github.com/cmatsuoka/asciiquarium)
+#############################################################################
+use strict;
+use warnings;
+use Term::Animation 2.0;
+use Curses;
+use Getopt::Std;
+
+my $VERSION = '1.0';
+my $count   = 0;
+my $paused  = 0;
+
+our ( $opt_c, $opt_h );
+getopts('ch');
+
+if ($opt_h) {
+    print <<"HELP";
+asciifarm v$VERSION - ASCII art farm animation
+Inspired by asciiquarium
+
+Usage: asciifarm [-c] [-h]
+  -c  Classic mode (no color)
+  -h  This help message
+
+Keys:
+  q  Quit
+  p  Pause / resume
+  r  Redraw / resize
+
+Dependencies:
+  apt-get install libcurses-perl
+  cpanm Term::Animation
+HELP
+    exit 0;
+}
+
+my %depth = (
+    ground0      => 6,
+    ground1      => 5,
+    ground2      => 4,
+    tractor      => 3,
+    animal_back  => 5,
+    animal_mid   => 4,
+    animal_front => 3,
+    bird         => 3,
+    butterfly    => 8,
+    farmer       => 4,
+    fence        => 9,
+    barn         => 10,
+    cloud        => 11,
+    sun          => 12,
+);
+
+###########################################################################
+# Helpers
+###########################################################################
+
+sub rand_color {
+    my ($mask) = @_;
+    return $mask unless defined $mask;
+    my @c = qw(c C r R y Y g G m M W);
+    for my $i ( 1 .. 9 ) {
+        my $rc = $c[ int( rand( scalar @c ) ) ];
+        $mask =~ s/$i/$rc/g;
+    }
+    return $mask;
+}
+
+sub ground_y {
+    my ( $anim, $ht ) = @_;
+    return $anim->height() - 4 - $ht;
+}
+
+sub sky_y {
+    my ( $anim, $ht ) = @_;
+    my $sky_h = int( $anim->height() * 0.28 );
+    $sky_h = $ht + 1 if $sky_h <= $ht;
+    return int( rand( $sky_h - $ht ) ) + 1;
+}
+
+###########################################################################
+# Movement callbacks
+###########################################################################
+
+sub move_cb {
+    my ( $entity, $anim ) = @_;
+    my $a = $entity->{CALLBACK_ARGS};
+    $a->[2] += $a->[0];
+    $a->[3] += $a->[1];
+    my $nx = $entity->{X} + int( $a->[2] );
+    my $ny = $entity->{Y} + int( $a->[3] );
+    $a->[2] -= int( $a->[2] );
+    $a->[3] -= int( $a->[3] );
+    return ( $nx, $ny );
+}
+
+sub butterfly_cb {
+    my ( $entity, $anim ) = @_;
+    my $a = $entity->{CALLBACK_ARGS};
+    if ( int( rand(12) ) == 0 ) {
+        $a->[0] = rand(0.6) - 0.3;
+        $a->[1] = rand(0.3) - 0.15;
+    }
+    my $bot = int( $anim->height() * 0.65 );
+    $a->[1] = -abs( $a->[1] ) if $entity->{Y} >= $bot && $a->[1] > 0;
+    $a->[1] =  abs( $a->[1] ) if $entity->{Y} <= 1    && $a->[1] < 0;
+    $a->[2] += $a->[0];
+    $a->[3] += $a->[1];
+    my $nx = $entity->{X} + int( $a->[2] );
+    my $ny = $entity->{Y} + int( $a->[3] );
+    $a->[2] -= int( $a->[2] );
+    $a->[3] -= int( $a->[3] );
+    return ( $nx, $ny );
+}
+
+###########################################################################
+# Environment
+###########################################################################
+
+sub setup_environment {
+    my ($anim) = @_;
+    my ( $w, $h ) = ( $anim->width(), $anim->height() );
+
+    my @pats = (
+        q{^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`^`},
+        q{_._._._._._._._._._._._._._._._._._._._._._._._._._._._._._._._._._},
+        q{=================================================================},
+    );
+    my @cols  = ( 'g', 'y', 'Y' );
+    my @zdeps = ( $depth{ground0}, $depth{ground1}, $depth{ground2} );
+
+    for my $i ( 0 .. $#pats ) {
+        my $tiled = $pats[$i] x ( int( $w / length( $pats[$i] ) ) + 2 );
+        $anim->new_entity(
+            name          => "ground_$i",
+            shape         => $tiled,
+            position      => [ 0, $h - ( 3 - $i ), $zdeps[$i] ],
+            default_color => $cols[$i],
+        );
+    }
+}
+
+sub add_barn {
+    my ($anim) = @_;
+    my ( $w, $h ) = ( $anim->width(), $anim->height() );
+
+    my $barn = <<'BARN';
+      /\
+     /  \
+    / /\ \
+   /_/  \_\
+  |  ____  |
+  | | __ | |
+  | ||  || |
+  | ||__|| |
+  |        |
+ /|________|\
+|______________|
+BARN
+
+    my $lines = ( $barn =~ tr/\n// );
+    $anim->new_entity(
+        name          => 'barn',
+        shape         => $barn,
+        position      => [ $w - 18, $h - $lines - 3, $depth{barn} ],
+        default_color => 'RED',
+        transparent   => ' ',
+    );
+}
+
+sub add_sun {
+    my ($anim) = @_;
+    $anim->new_entity(
+        name          => 'sun',
+        shape         => " \\|/\n(   )\n /|\\ ",
+        position      => [ $anim->width() - 7, 1, $depth{sun} ],
+        default_color => 'YELLOW',
+        transparent   => ' ',
+    );
+}
+
+sub add_fence {
+    my ($anim) = @_;
+    my $seg   = "|--|";
+    my $tiled = $seg x ( int( $anim->width() / length($seg) ) + 2 );
+    $anim->new_entity(
+        name          => 'fence',
+        shape         => $tiled,
+        position      => [ 0, $anim->height() - 5, $depth{fence} ],
+        default_color => 'yellow',
+    );
+}
+
+###########################################################################
+# Clouds
+###########################################################################
+
+my @cloud_shapes = (
+    "  ___  \n /   \\ \n(_____)",
+    " ____  \n/    \\ \n\\____/ ",
+    "   _____   \n  /  ()  \\ \n (________) ",
+);
+
+sub add_cloud {
+    my ( $old, $anim ) = @_;
+    my $s  = $cloud_shapes[ int( rand( scalar @cloud_shapes ) ) ];
+    my $ln = ( $s =~ tr/\n// ) + 1;
+    my $sp = -( rand(0.12) + 0.04 );
+    $anim->new_entity(
+        name          => 'cld' . $count++,
+        shape         => $s,
+        position      => [ $anim->width() + 4, sky_y( $anim, $ln ), $depth{cloud} ],
+        default_color => 'CYAN',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_cloud,
+    );
+}
+
+sub add_all_clouds {
+    my ($anim) = @_;
+    for my $i ( 1 .. int( $anim->width() / 28 ) + 2 ) {
+        my $s  = $cloud_shapes[ int( rand( scalar @cloud_shapes ) ) ];
+        my $ln = ( $s =~ tr/\n// ) + 1;
+        my $sp = -( rand(0.12) + 0.04 );
+        $anim->new_entity(
+            name          => 'cld' . $count++,
+            shape         => $s,
+            position      => [ int( rand( $anim->width() ) ), sky_y( $anim, $ln ), $depth{cloud} ],
+            default_color => 'CYAN',
+            callback      => \&move_cb,
+            callback_args => [ $sp, 0, 0, 0 ],
+            transparent   => ' ',
+            die_offscreen => 1,
+            death_cb      => \&add_cloud,
+        );
+    }
+}
+
+###########################################################################
+# Animals
+###########################################################################
+
+sub add_chicken {
+    my ( $old, $anim ) = @_;
+    my @sh = ( " >\"v\n(   )>\n ^ ^ ", " v\"<\n<(   )\n ^ ^ " );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(0.8) + 0.5 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -7;
+    $anim->new_entity(
+        name          => 'chk' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 3 ), $depth{animal_front} ],
+        default_color => 'WHITE',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_chicken,
+    );
+}
+
+sub add_duck {
+    my ( $old, $anim ) = @_;
+    my @sh = ( "  _\n(o)>\n(vv)", "  _\n<(o)\n(vv)" );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(0.5) + 0.4 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -5;
+    $anim->new_entity(
+        name          => 'dck' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 3 ), $depth{animal_front} ],
+        default_color => 'YELLOW',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_duck,
+    );
+}
+
+sub add_bird {
+    my ( $old, $anim ) = @_;
+    my @sh  = ( " v v\n==>", "v v \n<==" );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(1.5) + 1.5 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -5;
+    $anim->new_entity(
+        name          => 'brd' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, sky_y( $anim, 2 ), $depth{bird} ],
+        default_color => 'CYAN',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_bird,
+    );
+}
+
+sub add_butterfly {
+    my ( $old, $anim ) = @_;
+    my @frames = ( "\\|/\n(o)\n/|\\", " _ \n(o)\n - " );
+    my $mid = int( $anim->height() * 0.5 ) - 5;
+    $mid = 2 if $mid < 2;
+    my $x = int( rand( $anim->width() - 6 ) ) + 3;
+    my $y = int( rand($mid) ) + 2;
+    $anim->new_entity(
+        name          => 'bfly' . $count++,
+        shape         => \@frames,
+        position      => [ $x, $y, $depth{butterfly} ],
+        default_color => 'MAGENTA',
+        callback      => \&butterfly_cb,
+        callback_args => [ rand(0.4) - 0.2, rand(0.2) - 0.1, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_butterfly,
+    );
+}
+
+sub add_pig {
+    my ( $old, $anim ) = @_;
+    my @sh = (
+        "  ,.--.,\n ( o o  )\n(  ''    )~\n `-------'",
+        "  ,.--.,\n(  o o )\n~(    ''  )\n `-------'",
+    );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(0.5) + 0.3 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -11;
+    $anim->new_entity(
+        name          => 'pig' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 4 ), $depth{animal_back} ],
+        default_color => 'MAGENTA',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_pig,
+    );
+}
+
+sub add_sheep {
+    my ( $old, $anim ) = @_;
+    my @sh = (
+        " /^ ^\\\n((oo) )>\n(wwwwww)\n  || || ",
+        " /^ ^\\\n<( (oo))\n(wwwwww)\n  || || ",
+    );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(0.3) + 0.2 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -10;
+    $anim->new_entity(
+        name          => 'shp' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 4 ), $depth{animal_back} ],
+        default_color => 'WHITE',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_sheep,
+    );
+}
+
+sub add_cow {
+    my ( $old, $anim ) = @_;
+    my @sh = (
+        "   (__)  \n  _(oo)_ \n /|    |\\ \n* ||  || *\n  ^^  ^^ ",
+        "   (__)  \n  _(oo)_ \n /|    |\\ \n* ||  || *\n  ^^  ^^ ",
+    );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(0.4) + 0.2 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -11;
+    $anim->new_entity(
+        name          => 'cow' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 5 ), $depth{animal_mid} ],
+        default_color => 'WHITE',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&add_cow,
+    );
+}
+
+sub add_horse {
+    my ( $old, $anim ) = @_;
+    my @sh = (
+        "  ,--.\n _( oo)\n(__)\\--\n  /  \\ \n ^    ^",
+        "  ,--.\n(oo )_\n--/(__)\n /  \\  \n^    ^ ",
+    );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(1.0) + 1.0 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -10;
+    $anim->new_entity(
+        name          => 'hrs' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 5 ), $depth{animal_front} ],
+        default_color => 'yellow',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&random_object,
+    );
+}
+
+sub add_farmer {
+    my ( $old, $anim ) = @_;
+    my @sh = (
+        "  ,~,\n (o_o)\n  )|(  \n  d|b  \n /   \\ ",
+        "  ,~,\n (o_o)\n  )|(  \n  d|b  \n /   \\ ",
+    );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(0.3) + 0.3 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -7;
+    $anim->new_entity(
+        name          => 'frm' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 5 ), $depth{farmer} ],
+        default_color => 'cyan',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&random_object,
+    );
+}
+
+sub add_tractor {
+    my ( $old, $anim ) = @_;
+    my @sh = (
+        "   _______\n  |  ___  |_\n  | | C | | |-,\n(O)+-+---+-+(O)\n  \\___|___|__/ ",
+        "    _______\n  _|  ___  |\n,-| | C | | |\n(O)+-+---+-+(O)\n  \\___|___|__/ ",
+    );
+    my $dir = int( rand(2) );
+    my $sp  = ( rand(0.4) + 0.8 ) * ( $dir ? 1 : -1 );
+    my $x   = $sp < 0 ? $anim->width() + 2 : -20;
+    $anim->new_entity(
+        name          => 'trc' . $count++,
+        shape         => $sh[$dir],
+        position      => [ $x, ground_y( $anim, 5 ), $depth{tractor} ],
+        default_color => 'RED',
+        callback      => \&move_cb,
+        callback_args => [ $sp, 0, 0, 0 ],
+        transparent   => ' ',
+        die_offscreen => 1,
+        death_cb      => \&random_object,
+    );
+}
+
+###########################################################################
+# Population
+###########################################################################
+
+my @random_object_fns = ( \&add_tractor, \&add_horse, \&add_farmer );
+
+sub random_object {
+    my ( $old, $anim ) = @_;
+    my $fn = $random_object_fns[ int( rand( scalar @random_object_fns ) ) ];
+    $fn->( $old, $anim );
+}
+
+sub add_all_animals {
+    my ($anim) = @_;
+    my $w = $anim->width();
+    add_cow( undef, $anim )       for 1 .. ( int( $w / 80 ) + 1 );
+    add_chicken( undef, $anim )   for 1 .. ( int( $w / 40 ) + 2 );
+    add_pig( undef, $anim )       for 1 .. ( int( $w / 70 ) + 1 );
+    add_sheep( undef, $anim )     for 1 .. ( int( $w / 60 ) + 1 );
+    add_duck( undef, $anim )      for 1 .. ( int( $w / 55 ) + 1 );
+    add_butterfly( undef, $anim ) for 1 .. ( int( $w / 50 ) + 1 );
+    add_bird( undef, $anim )      for 1 .. ( int( $w / 60 ) + 2 );
+}
+
+###########################################################################
+# Main
+###########################################################################
+
+sub main {
+    die "asciifarm: a terminal is required\n" unless -t STDOUT;
+
+    my $anim = Term::Animation->new();
+    $anim->color( $opt_c ? 0 : 1 );
+    halfdelay(2);
+
+    while (1) {
+        $anim->update_term_size();
+
+        setup_environment($anim);
+        add_barn($anim);
+        add_sun($anim);
+        add_fence($anim);
+        add_all_clouds($anim);
+        add_all_animals($anim);
+        random_object( undef, $anim );
+
+        $anim->redraw_screen();
+
+        while (1) {
+            my $key = lc( getch() );
+            if    ( $key eq 'q' ) { endwin(); exit 0; }
+            elsif ( $key eq 'r' ) { last; }
+            elsif ( $key eq 'p' ) { $paused = !$paused; }
+            $anim->animate() unless $paused;
+        }
+
+        $anim->remove_all_entities();
+    }
+}
+
+main();
