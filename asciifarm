@@ -243,20 +243,24 @@ sub add_all_clouds {
 }
 
 ###########################################################################
-# Animals
+# Animals  (all sprites are side-profile, sh[0]=left-facing, sh[1]=right-facing)
 ###########################################################################
 
+# CHICKEN  comb`,` beak`<`/`>` eye`o` body legs`^ ^`
 sub add_chicken {
     my ( $old, $anim ) = @_;
-    my @sh = ( " >\"v\n(   )>\n ^ ^ ", " v\"<\n<(   )\n ^ ^ " );
+    my @sh = (
+        "  ,\n <o)\n(   )\n ^ ^",   # left: beak on left
+        "  ,\n (o>\n(   )\n ^ ^",   # right: beak on right
+    );
     my $dir = int( rand(2) );
     my $sp  = ( rand(0.8) + 0.5 ) * ( $dir ? 1 : -1 );
     my $x   = $sp < 0 ? $anim->width() + 2 : -7;
     $anim->new_entity(
         name          => 'chk' . $count++,
         shape         => $sh[$dir],
-        position      => [ $x, ground_y( $anim, 3 ), $depth{animal_front} ],
-        default_color => 'WHITE',
+        position      => [ $x, ground_y( $anim, 4 ), $depth{animal_front} ],
+        default_color => 'YELLOW',
         callback      => \&move_cb,
         callback_args => [ $sp, 0, 0, 0 ],
         transparent   => ' ',
@@ -265,12 +269,16 @@ sub add_chicken {
     );
 }
 
+# DUCK  flat bill `<=`/`=>`  round head  webbed feet `~~`
 sub add_duck {
     my ( $old, $anim ) = @_;
-    my @sh = ( "  _\n(o)>\n(vv)", "  _\n<(o)\n(vv)" );
+    my @sh = (
+        "  _\n<=o)\n ~~",   # left: bill on left
+        "  _\n(o=>\n ~~",   # right: bill on right
+    );
     my $dir = int( rand(2) );
     my $sp  = ( rand(0.5) + 0.4 ) * ( $dir ? 1 : -1 );
-    my $x   = $sp < 0 ? $anim->width() + 2 : -5;
+    my $x   = $sp < 0 ? $anim->width() + 2 : -6;
     $anim->new_entity(
         name          => 'dck' . $count++,
         shape         => $sh[$dir],
@@ -284,17 +292,21 @@ sub add_duck {
     );
 }
 
+# BIRD  gull silhouette: wings `v v` above arrow body
 sub add_bird {
     my ( $old, $anim ) = @_;
-    my @sh  = ( " v v\n==>", "v v \n<==" );
+    my @sh = (
+        " v v\n<~~<",   # left
+        " v v\n>~~>",   # right
+    );
     my $dir = int( rand(2) );
     my $sp  = ( rand(1.5) + 1.5 ) * ( $dir ? 1 : -1 );
-    my $x   = $sp < 0 ? $anim->width() + 2 : -5;
+    my $x   = $sp < 0 ? $anim->width() + 2 : -6;
     $anim->new_entity(
         name          => 'brd' . $count++,
         shape         => $sh[$dir],
         position      => [ $x, sky_y( $anim, 2 ), $depth{bird} ],
-        default_color => 'CYAN',
+        default_color => 'WHITE',
         callback      => \&move_cb,
         callback_args => [ $sp, 0, 0, 0 ],
         transparent   => ' ',
@@ -303,12 +315,16 @@ sub add_bird {
     );
 }
 
+# BUTTERFLY  two animated frames: wings spread vs folded  (NOT sun-ray shape)
 sub add_butterfly {
     my ( $old, $anim ) = @_;
-    my @frames = ( "\\|/\n(o)\n/|\\", " _ \n(o)\n - " );
+    my @frames = (
+        " /\\ /\\\n  ( oo )\n \\/ \\/",   # wings spread: /\/\ top, \/\/ bottom
+        "  )  (\n  ( oo )\n  )  (",       # wings folded
+    );
     my $mid = int( $anim->height() * 0.5 ) - 5;
     $mid = 2 if $mid < 2;
-    my $x = int( rand( $anim->width() - 6 ) ) + 3;
+    my $x = int( rand( $anim->width() - 10 ) ) + 5;
     my $y = int( rand($mid) ) + 2;
     $anim->new_entity(
         name          => 'bfly' . $count++,
@@ -323,15 +339,16 @@ sub add_butterfly {
     );
 }
 
+# PIG  round snout `<`/`>` curly tail `~`  round body
 sub add_pig {
     my ( $old, $anim ) = @_;
     my @sh = (
-        "  ,.--.,\n ( o o  )\n(  ''    )~\n `-------'",
-        "  ,.--.,\n(  o o )\n~(    ''  )\n `-------'",
+        "   ~\n<(oo)\n(    )\n '--'",   # left: snout left, tail right
+        "~\n(oo)>\n(    )\n '--'",      # right: snout right, tail left
     );
     my $dir = int( rand(2) );
     my $sp  = ( rand(0.5) + 0.3 ) * ( $dir ? 1 : -1 );
-    my $x   = $sp < 0 ? $anim->width() + 2 : -11;
+    my $x   = $sp < 0 ? $anim->width() + 2 : -8;
     $anim->new_entity(
         name          => 'pig' . $count++,
         shape         => $sh[$dir],
@@ -345,19 +362,20 @@ sub add_pig {
     );
 }
 
+# SHEEP  small head `(')`  fluffy wool body `(wwwwww)`  legs `| |`
 sub add_sheep {
     my ( $old, $anim ) = @_;
     my @sh = (
-        " /^ ^\\\n((oo) )>\n(wwwwww)\n  || || ",
-        " /^ ^\\\n<( (oo))\n(wwwwww)\n  || || ",
+        "(') \n(owwwwww)\n  | |",      # left: head left, eye `o` first in body
+        "     (')\n(wwwwwwo)\n   | |", # right: head right, eye `o` last in body
     );
     my $dir = int( rand(2) );
     my $sp  = ( rand(0.3) + 0.2 ) * ( $dir ? 1 : -1 );
-    my $x   = $sp < 0 ? $anim->width() + 2 : -10;
+    my $x   = $sp < 0 ? $anim->width() + 2 : -11;
     $anim->new_entity(
         name          => 'shp' . $count++,
         shape         => $sh[$dir],
-        position      => [ $x, ground_y( $anim, 4 ), $depth{animal_back} ],
+        position      => [ $x, ground_y( $anim, 3 ), $depth{animal_back} ],
         default_color => 'WHITE',
         callback      => \&move_cb,
         callback_args => [ $sp, 0, 0, 0 ],
@@ -367,11 +385,12 @@ sub add_sheep {
     );
 }
 
+# COW  horns `Y Y`  side-profile head `(oo)`  body  udder hint  hooves `^ ^`
 sub add_cow {
     my ( $old, $anim ) = @_;
     my @sh = (
-        "   (__)  \n  _(oo)_ \n /|    |\\ \n* ||  || *\n  ^^  ^^ ",
-        "   (__)  \n  _(oo)_ \n /|    |\\ \n* ||  || *\n  ^^  ^^ ",
+        "Y  Y\n(oo )\\\n(     )~\n  | |\n  ^ ^",    # left: head left, tail ~ right
+        "   Y  Y\n  /( oo)\n~(     )\n  | |\n  ^ ^", # right: head right, tail ~ left
     );
     my $dir = int( rand(2) );
     my $sp  = ( rand(0.4) + 0.2 ) * ( $dir ? 1 : -1 );
@@ -389,20 +408,21 @@ sub add_cow {
     );
 }
 
+# HORSE  mane `{||}`  eye  long body  four legs  hooves `^`
 sub add_horse {
     my ( $old, $anim ) = @_;
     my @sh = (
-        "  ,--.\n _( oo)\n(__)\\--\n  /  \\ \n ^    ^",
-        "  ,--.\n(oo )_\n--/(__)\n /  \\  \n^    ^ ",
+        "  {||}\n <( o)\n/------\\\n|  |   |\n^       ^",   # left
+        "  {||}\n  (o )>\n/------\\\n|  |   |\n^       ^",   # right
     );
     my $dir = int( rand(2) );
     my $sp  = ( rand(1.0) + 1.0 ) * ( $dir ? 1 : -1 );
-    my $x   = $sp < 0 ? $anim->width() + 2 : -10;
+    my $x   = $sp < 0 ? $anim->width() + 2 : -11;
     $anim->new_entity(
         name          => 'hrs' . $count++,
         shape         => $sh[$dir],
         position      => [ $x, ground_y( $anim, 5 ), $depth{animal_front} ],
-        default_color => 'yellow',
+        default_color => 'YELLOW',
         callback      => \&move_cb,
         callback_args => [ $sp, 0, 0, 0 ],
         transparent   => ' ',
@@ -411,11 +431,12 @@ sub add_horse {
     );
 }
 
+# FARMER  straw hat `_O_`  arms extend direction  legs
 sub add_farmer {
     my ( $old, $anim ) = @_;
     my @sh = (
-        "  ,~,\n (o_o)\n  )|(  \n  d|b  \n /   \\ ",
-        "  ,~,\n (o_o)\n  )|(  \n  d|b  \n /   \\ ",
+        "  _O_\n <|\\ \n   |\n  /|\n / \\",    # left: arm reaches left
+        "  _O_\n  /|>\n   |\n   |\\\n  / \\",  # right: arm reaches right
     );
     my $dir = int( rand(2) );
     my $sp  = ( rand(0.3) + 0.3 ) * ( $dir ? 1 : -1 );
@@ -424,7 +445,7 @@ sub add_farmer {
         name          => 'frm' . $count++,
         shape         => $sh[$dir],
         position      => [ $x, ground_y( $anim, 5 ), $depth{farmer} ],
-        default_color => 'cyan',
+        default_color => 'CYAN',
         callback      => \&move_cb,
         callback_args => [ $sp, 0, 0, 0 ],
         transparent   => ' ',
@@ -433,19 +454,20 @@ sub add_farmer {
     );
 }
 
+# TRACTOR  exhaust pipe `||`  cab  big wheel `(O)` front wheel `(o)`
 sub add_tractor {
     my ( $old, $anim ) = @_;
     my @sh = (
-        "   _______\n  |  ___  |_\n  | | C | | |-,\n(O)+-+---+-+(O)\n  \\___|___|__/ ",
-        "    _______\n  _|  ___  |\n,-| | C | | |\n(O)+-+---+-+(O)\n  \\___|___|__/ ",
+        "    ||\n  __||__\n |  []  |\n(O)=[]==(o)",   # left: big wheel left
+        "      ||\n  __||__\n  |  []  |\n(o)==[]==(O)", # right: big wheel right
     );
     my $dir = int( rand(2) );
     my $sp  = ( rand(0.4) + 0.8 ) * ( $dir ? 1 : -1 );
-    my $x   = $sp < 0 ? $anim->width() + 2 : -20;
+    my $x   = $sp < 0 ? $anim->width() + 2 : -14;
     $anim->new_entity(
         name          => 'trc' . $count++,
         shape         => $sh[$dir],
-        position      => [ $x, ground_y( $anim, 5 ), $depth{tractor} ],
+        position      => [ $x, ground_y( $anim, 4 ), $depth{tractor} ],
         default_color => 'RED',
         callback      => \&move_cb,
         callback_args => [ $sp, 0, 0, 0 ],
