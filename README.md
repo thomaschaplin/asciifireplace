@@ -32,10 +32,12 @@ and the same basic logic.
                       ||              ||      |_____|/_______\|_____|
 ```
 
-The pasture is home to cows, horses, pigs, sheep, chickens and ducks,
-wandering back and forth beneath a fence line, a sunny sky, drifting
-clouds and passing birds. Corn sways in the breeze by the big red
-barn, butterflies flutter up from startled animals, and every so often
+The pasture is home to cows, horses, pigs, sheep, goats, cats,
+chickens, roosters, hens trailing their chicks, and ducks — all
+strolling, trotting and galloping (with animated legs to match)
+beneath a fence line, a sunny sky, drifting clouds and passing birds.
+Corn sways in the breeze between the scarecrow and the big red barn,
+butterflies flutter up from startled animals, and every so often
 something bigger rolls through: a tractor (sometimes towing a hay
 wagon), the farmer with his pitchfork, the farm dog at full tilt — or
 a fox, and you'd better hope the chickens are quick. All in glorious

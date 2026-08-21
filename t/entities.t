@@ -51,11 +51,14 @@ sub check_art {
 	my ($name, $shape, $mask) = @_;
 
 	if(ref($shape) eq 'ARRAY') {
-		is(ref($mask), 'ARRAY', "$name: mask is a frame list too")
-			if(defined($mask));
+		# a single mask string is legal for a multi frame shape:
+		# Term::Animation repeats it for every frame. check it
+		# against each frame in that case
 		foreach my $i (0..$#{$shape}) {
-			check_art("$name frame $i", $shape->[$i],
-				(defined($mask) ? $mask->[$i] : undef));
+			my $frame_mask;
+			if(ref($mask) eq 'ARRAY') { $frame_mask = $mask->[$i]; }
+			else                      { $frame_mask = $mask; }
+			check_art("$name frame $i", $shape->[$i], $frame_mask);
 		}
 		my @heights = map { scalar(art_lines($_)) } @{$shape};
 		my %h = map { $_ => 1 } @heights;
@@ -106,7 +109,8 @@ foreach my $species (@species) {
 		"$species->{'name'}: valid default color");
 }
 my %species_names = map { $_->{'name'} => 1 } @species;
-foreach my $required ('cow', 'horse', 'pig', 'sheep', 'chicken', 'duck') {
+foreach my $required ('cow', 'horse', 'pig', 'sheep', 'goat', 'cat',
+		'chicken', 'rooster', 'hen_chicks', 'duck') {
 	ok($species_names{$required}, "the farm has a $required");
 }
 
@@ -115,6 +119,7 @@ my %art_subs = (
 	sun	 => \&main::sun_art,
 	cloud	 => \&main::cloud_art,
 	barn	 => \&main::barn_art,
+	scarecrow => \&main::scarecrow_art,
 	bird	 => \&main::bird_art,
 	feathers => \&main::feathers_art,
 	tractor	 => \&main::tractor_art,

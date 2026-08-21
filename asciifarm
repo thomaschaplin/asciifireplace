@@ -56,6 +56,7 @@ my %depth = (
 	fox		=> 2,
 	animal_start	=> 3,
 	animal_end	=> 20,
+	scarecrow	=> 21,
 	crop		=> 21,
 	barn		=> 22,
 
@@ -107,6 +108,7 @@ sub main {
 
 		add_environment($anim);
 		add_barn($anim);
+		add_scarecrow($anim);
 		add_all_crops($anim);
 		add_all_animals($anim);
 		add_all_birds($anim);
@@ -287,6 +289,50 @@ sub add_barn {
 	);
 }
 
+sub scarecrow_art {
+	my $shape = <<'END_SHAPE';
+    ___
+   /___\
+   (o,o)
+----|-|----
+ \_/|x|\_/
+    |-|
+   /|||\
+    |||
+   ,;|;,
+END_SHAPE
+
+	my $mask = <<'END_MASK';
+    yyy
+   yyyyy
+   yyyyy
+yyyyrrryyyy
+ rrrrbrrrr
+    rrr
+   yyyyy
+    yyy
+   ggygg
+END_MASK
+	return ($shape, $mask);
+}
+
+sub add_scarecrow {
+	my ($anim) = @_;
+
+	# only put the scarecrow up if there is room for it in the field
+	return if($anim->height() - 9 < $field_top or $anim->width() < 60);
+
+	my ($shape, $mask) = scarecrow_art();
+
+	$anim->new_entity(
+		name		=> "scarecrow",
+		shape		=> $shape,
+		color		=> $mask,
+		position	=> [ int($anim->width()/6), $anim->height()-9, $depth{'scarecrow'} ],
+		default_color	=> 'yellow',
+	);
+}
+
 ##################### CROPS ########################
 
 sub add_all_crops {
@@ -426,13 +472,19 @@ sub animal_species {
 		name	=> 'cow',
 		speed	=> [ .25, .5 ],
 		color	=> 'WHITE',
-		shape	=> <<'END_SHAPE',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
    ^__^
    (oo)\_______
    (__)\       )\/\
        ||----w |
        ||     ||
-END_SHAPE
+END_FRAME1
+   ^__^
+   (oo)\_______
+   (__)\       )\/\
+       ||----w |
+       //     \\
+END_FRAME2
 		mask	=> <<'END_MASK',
    y  y
 
@@ -445,14 +497,21 @@ END_MASK
 		name	=> 'horse',
 		speed	=> [ .8, 1.5 ],
 		color	=> 'yellow',
-		shape	=> <<'END_SHAPE',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
    ,%%,
    %(  )__,
    %(,,)   \______________
      \\                   )~~,
       \|---------------|( \ \
        ||              ||
-END_SHAPE
+END_FRAME1
+   ,%%,
+   %(  )__,
+   %(,,)   \______________
+     \\                   )~~,
+      \|---------------|( \ \
+      //               \\
+END_FRAME2
 		mask	=> <<'END_MASK',
    YYYY
    Y
@@ -466,11 +525,19 @@ END_MASK
 		name	=> 'pig',
 		speed	=> [ .3, .6 ],
 		color	=> 'MAGENTA',
-		shape	=> <<'END_SHAPE',
- ^..^     /
-/_/\_____/
-   /\   /\
-END_SHAPE
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
+  ^..^      ,@
+ (=oo)_____//
+  \.(       |
+    |-------|
+    ||     ||
+END_FRAME1
+  ^..^      ,@
+ (=oo)_____//
+  \.(       |
+    |-------|
+    //     \\
+END_FRAME2
 		mask	=> '',
 	};
 
@@ -478,12 +545,17 @@ END_SHAPE
 		name	=> 'sheep',
 		speed	=> [ .2, .45 ],
 		color	=> 'WHITE',
-		shape	=> <<'END_SHAPE',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
   __ ,@@@@@@@@,
  (oo)@@@@@@@@@@)
   \/ @@@@@@@@@@)
      ||  ||  ||
-END_SHAPE
+END_FRAME1
+  __ ,@@@@@@@@,
+ (oo)@@@@@@@@@@)
+  \/ @@@@@@@@@@)
+     //  ||  \\
+END_FRAME2
 		mask	=> <<'END_MASK',
   ww
  wwww
@@ -493,17 +565,73 @@ END_MASK
 	};
 
 	push @species, {
+		name	=> 'goat',
+		speed	=> [ .35, .7 ],
+		color	=> 'w',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
+  (\,
+  ( ..)__________,
+   ='/           |\
+     `  ||      ||
+        ||      ||
+END_FRAME1
+  (\,
+  ( ..)__________,
+   ='/           |\
+     `  ||      ||
+        //      \\
+END_FRAME2
+		mask	=> <<'END_MASK',
+  yyy
+
+   WW
+END_MASK
+	};
+
+	push @species, {
+		name	=> 'cat',
+		speed	=> [ .3, .7 ],
+		color	=> 'w',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
+ /\_/\      ,_
+( o.o )____/ /
+ \_^_/     | \
+   ||------||
+   ''      ''
+END_FRAME1
+ /\_/\      ,_
+( o.o )____/ /
+ \_^_/     | \
+   |-------|
+   /\     /\
+END_FRAME2
+		mask	=> <<'END_MASK',
+ 11111      11
+11G1G111111111
+ 11111     111
+   1111111111
+   1111111111
+END_MASK
+	};
+
+	push @species, {
 		name	=> 'chicken',
 		prey	=> 1,
 		speed	=> [ .4, .9 ],
 		color	=> 'WHITE',
-		shape	=> <<'END_SHAPE',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
  \|/
  <o)
 (\_\)
  (_/
   ||
-END_SHAPE
+END_FRAME1
+ \|/
+ <o)
+(\_\)
+ (_/
+  /\
+END_FRAME2
 		mask	=> <<'END_MASK',
  RRR
  Y
@@ -514,19 +642,83 @@ END_MASK
 	};
 
 	push @species, {
+		name	=> 'rooster',
+		prey	=> 1,
+		speed	=> [ .4, .9 ],
+		color	=> 'WHITE',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
+ \|/     ,(\
+ <o)    ((\\
+ ( \\____)\\\
+  \(______)/
+    /|  |\
+END_FRAME1
+ \|/     ,(\
+ <o)    ((\\
+ ( \\____)\\\
+  \(______)/
+    ||  ||
+END_FRAME2
+		mask	=> <<'END_MASK',
+ RRR     111
+ Y      2211
+         1122
+         11
+    YY  YY
+END_MASK
+	};
+
+	push @species, {
+		name	=> 'hen_chicks',
+		prey	=> 1,
+		speed	=> [ .25, .5 ],
+		color	=> 'WHITE',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
+ \|/
+ <o)
+(\_\)
+ (_/   <')  <')
+  ||   /\   /\
+END_FRAME1
+ \|/
+ <o)
+(\_\)
+ (_/   <')  <')
+  /\   /\   /\
+END_FRAME2
+		mask	=> <<'END_MASK',
+ RRR
+ Y
+
+       YYY  YYY
+  YY   YY   YY
+END_MASK
+	};
+
+	push @species, {
 		name	=> 'duck',
 		prey	=> 1,
 		speed	=> [ .35, .8 ],
 		color	=> 'WHITE',
-		shape	=> <<'END_SHAPE',
+		shape	=> [ <<'END_FRAME1', <<'END_FRAME2' ],
    __
  <(o )___
   ( ._> /
    `---'
-END_SHAPE
+    ||
+END_FRAME1
+   __
+ <(o )___
+  ( ._> /
+   `---'
+    /\
+END_FRAME2
 		mask	=> <<'END_MASK',
    GG
  YGGGG
+
+
+    YY
 END_MASK
 	};
 
@@ -567,6 +759,9 @@ sub add_animal {
 		$speed *= -1;
 	}
 
+	# legs move faster on faster animals
+	my $frame_speed = abs($speed) * .4 + .1;
+
 	my $animal_object = Term::Animation::Entity->new(
 		type		=> ($species->{'prey'} ? 'prey' : 'animal'),
 		shape		=> $shape,
@@ -574,7 +769,7 @@ sub add_animal {
 		color		=> $mask,
 		position	=> [ 0, 0, $z ],
 		callback	=> \&animal_callback,
-		callback_args	=> [ $speed, 0, 0 ],
+		callback_args	=> [ $speed, 0, 0, $frame_speed ],
 		die_offscreen	=> 1,
 		death_cb	=> \&add_animal,
 		default_color	=> $species->{'color'},
@@ -851,13 +1046,20 @@ sub add_farmer {
 }
 
 sub dog_art {
-	my $shape = <<'END_SHAPE';
+	my @shapes;
+	push @shapes, <<'END_SHAPE';
   __
 ;'`()___)
  `\    ,\
   //--"//
 END_SHAPE
-	return ($shape, undef);
+	push @shapes, <<'END_SHAPE';
+  __
+;'`()___)
+ `\    ,\
+  \\"--\\
+END_SHAPE
+	return (\@shapes, undef);
 }
 
 sub add_dog {
@@ -878,27 +1080,36 @@ sub add_dog {
 		auto_trans	=> 1,
 		position	=> [ $x, field_row($anim, 4), $depth{'fox'} ],
 		default_color	=> 'WHITE',
-		callback_args	=> [ $speed, 0, 0 ],
+		callback_args	=> [ $speed, 0, 0, .5 ],
 		die_offscreen	=> 1,
 		death_cb	=> \&random_object,
 	);
 }
 
 sub fox_art {
-	my $shape = <<'END_SHAPE';
+	my @shapes;
+	push @shapes, <<'END_SHAPE';
 |\_/|,,_____,~~`
 (.".)~~     )`~}}
  \o/\ /---~\\ ~}}
   _//    _// ~}
 END_SHAPE
+	push @shapes, <<'END_SHAPE';
+|\_/|,,_____,~~`
+(.".)~~     )`~}}
+ \o/\ /---~\\ ~}}
+  \\_    \\_ ~}
+END_SHAPE
 
+	# the white chest and tail tip sit in the same cells in both
+	# frames, so a single mask covers them
 	my $mask = <<'END_MASK';
              WWW
                WW
  WWW           WW
              WW
 END_MASK
-	return ($shape, $mask);
+	return (\@shapes, $mask);
 }
 
 # the fox runs across the field with an invisible "mouth"; any
@@ -935,7 +1146,7 @@ sub add_fox {
 		shape		=> $shape,
 		auto_trans	=> 1,
 		position	=> [ $x, $y, $depth{'fox'} ],
-		callback_args	=> [ $speed, 0, 0 ],
+		callback_args	=> [ $speed, 0, 0, .5 ],
 		die_offscreen	=> 1,
 		death_cb	=> \&fox_death,
 		default_color	=> 'RED',
@@ -1020,29 +1231,32 @@ sub rand_color {
 }
 
 # flip a piece of artwork (and optionally its color mask)
-# horizontally. mirroring the shape and the mask together, using
-# the same width, keeps the mask lined up with the shape
+# horizontally. every frame and every mask is mirrored at the same
+# width - the widest line anywhere in the shape - so animation
+# frames stay lined up with each other and the mask stays lined
+# up with the shape
 sub mirror_shape {
 	my ($shape, $mask) = @_;
 
-	if(ref($shape) eq 'ARRAY') {
-		my @shapes; my @masks;
-		foreach my $i (0..$#{$shape}) {
-			my ($s, $m) = mirror_shape($shape->[$i],
-				(defined($mask) ? $mask->[$i] : undef));
-			push @shapes, $s;
-			push @masks, (defined($m) ? $m : '');
-		}
-		return (\@shapes, (defined($mask) ? \@masks : undef));
-	}
-
+	my @frames = (ref($shape) eq 'ARRAY') ? @{$shape} : ($shape);
 	my $width = 0;
-	foreach my $line (split("\n", $shape)) {
-		$width = length($line) if(length($line) > $width);
+	foreach my $frame (@frames) {
+		foreach my $line (split("\n", $frame)) {
+			$width = length($line) if(length($line) > $width);
+		}
 	}
 
-	my $mirrored_shape = mirror_text($shape, $width, 1);
-	my $mirrored_mask = defined($mask) ? mirror_text($mask, $width, 0) : undef;
+	my @mirrored = map { mirror_text($_, $width, 1) } @frames;
+	my $mirrored_shape = (ref($shape) eq 'ARRAY') ? \@mirrored : $mirrored[0];
+
+	my $mirrored_mask;
+	if(defined($mask)) {
+		if(ref($mask) eq 'ARRAY') {
+			$mirrored_mask = [ map { mirror_text($_, $width, 0) } @{$mask} ];
+		} else {
+			$mirrored_mask = mirror_text($mask, $width, 0);
+		}
+	}
 	return ($mirrored_shape, $mirrored_mask);
 }
 
