@@ -2,72 +2,52 @@
 
 Enjoy the farm animals from the safety of your own terminal!
 
-`asciifarm` is a farmyard animation in ASCII art — a down-on-the-farm
-tribute to the wonderful [asciiquarium](https://github.com/cmatsuoka/asciiquarium),
-built with the same technology (Perl, `Term::Animation` and `Curses`)
-and the same basic logic.
+`asciifarm` is a farmyard in ASCII art, in the spirit of the wonderful
+[asciiquarium](https://github.com/cmatsuoka/asciiquarium). It's a single
+Python file with **no dependencies**: if you have Python 3, you can run it.
 
 ```
-              .--.                                        \  |  /
-           .-(    ).           /..\                        .--.
-          (___.__)__)                     /..\         --  |  |  --
-                                                           `--'
-                                                          /  |  \
-----+---------+---------+---------+---------+---------+---------+----
-    |         |         |         |         |         |         |
-----+---------+---------+---------+---------+---------+---------+----
-,.;'"`,~,.'";.`,',;"~',.`,;'",.;'"`,~,.'";.`,',;"~',.`,;'",.;'"`,~,.'
-                                                    ___________
-   ^__^                 \|/                       _/___________\_
-   (oo)\_______         <o)                      / _____________ \
-   (__)\       )\/\    (\_\)     ^..^     /     / /|     _     |\ \
-       ||----w |        (_/    /_/\_____/      /_/ |    (o)    | \_\
-       ||     ||         ||       /\   /\     /____|___________|____\
-        \|                                    |      _________      |
-         |/       ,%%,                        |     |\       /|     |
-        \|        %(  )__,                    |     | \     / |     |
-         |/       %(,,)   \______________     |     |  \   /  |     |
-                    \\                   )~~, |     |  /   \  |     |
-                     \|---------------|( \ \  |     | /     \ |     |
-                      ||              ||      |_____|/_______\|_____|
+                                                                   \  |  /
+              _  _                                               '. .---. .'
+            _( `  )_      .--.                         -   -    -- (     ) --
+           (___.____)  .-(    ).                     -   -       .' '---' '.
+                      (___.__)__)                      -   -       /  |  \
+                 .-~~~-.
+._.-~'^'~-._.-~.'  ~ ~  '.~-._._.-~'^'~-._.-~^~-.__.-~'^~-._._.-~'^'~-._.-~^~-._
+--+-------+---(  ~    ~   )-------+-------+-------+-------+-------+-------+-----
+--+-------+----'.  ~   ~.'+-------+-------+-------+-------+-------+-------+-----
+  |       |      '-.__.-' |       |       |       |       |       |       |
+                   | |
+                   | |
+                                                                ,
+                                                              _(o>
+          moo                                                (__)
+                                               _.-'''''-._    |\
+                .--------.                 _.-' __________'-._      .--.
+           ^__^/     @@  |\             .-'    |\        /|   '-.  /    \
+           \oo/ |  @@    | '           /_______| \  ..  / |______\|------|
+            (__) |_|---|_|              |      |  \    /  |      ||      |
+                  /|    |\              | [==] |   \  /   | [==] ||      |
+                                        |      |   /  \   |      ||------|
+                                        |      |  /    \  |      ||      |
+                                        |      | /      \ |      ||      |
+                                        |______|/________\|______||______|
+   \|/   \\| *     o     *                \|/ % \|/|//   \|/    % \|/\\|   \|/
 ```
 
-The pasture is home to cows, horses, pigs, sheep, goats, cats,
-chickens, roosters, hens trailing their chicks, and ducks — all
-strolling, trotting and galloping (with animated legs to match)
-beneath a fence line, a sunny sky, drifting clouds and passing birds.
-Corn sways in the breeze between the scarecrow and the big red barn,
-butterflies flutter up from startled animals, and every so often
-something bigger rolls through: a tractor (sometimes towing a hay
-wagon), the farmer with his pitchfork, the farm dog at full tilt — or
-a fox, and you'd better hope the chickens are quick. All in glorious
-color.
+Cows, sheep, pigs, horses, goats, ducks, cats and chickens (some with a
+line of chicks in tow) wander the pasture at their own pace. They stop to
+graze or peck, and now and then they say something. Overhead, clouds drift
+past the sun, birds flit by and butterflies wander the field.
 
-## Requirements
+Every so often something bigger turns up:
 
-asciifarm requires two Perl modules, both available from
-[CPAN](https://metacpan.org):
+* on the ground: a tractor, the farmer with a pitchfork, a dog chasing
+  the cat, a fox chasing a chicken, or a stampede
+* in the sky: a hot air balloon, a flock of geese, a plane towing a
+  banner, or a UFO
 
-* [Term::Animation](https://metacpan.org/pod/Term::Animation)
-* [Curses](https://metacpan.org/pod/Curses)
-
-Like asciiquarium, it only runs on platforms with a curses library, so
-Windows is not supported (though it may work under Cygwin or WSL).
-
-### Debian / Ubuntu
-
-```sh
-sudo apt install libcurses-perl
-sudo cpan Term::Animation
-```
-
-(Debian also packages Term::Animation as `libterm-animation-perl`.)
-
-### Anywhere else
-
-```sh
-cpan Curses Term::Animation
-```
+It's all in colour, and it scales to whatever size your terminal is.
 
 ## Running it
 
@@ -75,40 +55,60 @@ cpan Curses Term::Animation
 ./asciifarm
 ```
 
-Or copy it somewhere on your `PATH`:
+Or put it somewhere on your `PATH`:
 
 ```sh
 install -m 755 asciifarm /usr/local/bin/asciifarm
 ```
 
+It needs Python 3.6 or newer, which comes with the `curses` module it
+draws with on Linux, macOS and WSL. On native Windows, `pip install
+windows-curses` first.
+
 ### Keys
 
-| Key | Action                        |
-|-----|-------------------------------|
-| `q` | quit                          |
-| `r` | redraw (rebuilds the scene)   |
-| `p` | pause / unpause               |
+| Key           | Action                       |
+|---------------|------------------------------|
+| `q` / `Esc`   | quit                         |
+| `p` / `space` | pause / unpause              |
+| `r`           | redraw (builds a new farm)   |
 
-Resized your terminal? Press `r` to rebuild the farm to fit.
+The farm rebuilds itself to fit when you resize the terminal.
+
+## How it works
+
+Everything is a sprite: a list of frames, a position, a velocity and a
+depth. Each tick the sprites move, then they're painted back to front
+onto a plain character grid, and that grid is copied to the terminal in
+runs of the same colour. Curses only sends the cells that changed, so
+the program uses very little CPU (about 1–2% on an 80×24 terminal).
+
+Art is drawn facing right and mirrored automatically for the trip left.
+An optional mask with the same shape as the art sets the colour of each
+character. Depth follows the field: animals further up the pasture walk
+behind the barn, and animals nearer the bottom walk in front of it.
+
+Adding an animal means drawing two frames (legs alternating) and adding
+one line to `build_species()`.
 
 ## Tests
 
-The artwork and helpers are validated headlessly (no terminal needed):
+The tests run headless, without a terminal. They check that the art and
+masks line up, run the farm at sizes from 1×1 up to 220×60, and send
+every event across the screen:
 
 ```sh
-prove t/
+python3 -m unittest discover tests
 ```
+
+`./asciifarm --snapshot` prints a single frame as plain text, which is
+handy for checking art.
 
 ## Credits
 
-* [asciiquarium](https://github.com/cmatsuoka/asciiquarium) by Kirk
-  Baucom, which this program is lovingly modeled on — the animation
-  engine usage, scene structure and program logic follow it closely.
-* [Term::Animation](https://metacpan.org/pod/Term::Animation), also by
-  Kirk Baucom, which does all the heavy lifting.
-* Some critters are adapted from traditional ASCII art — the cow will
-  be familiar to any `cowsay` user.
+Inspired by [asciiquarium](https://github.com/cmatsuoka/asciiquarium)
+by Kirk Baucom. No code is shared with it.
 
 ## License
 
-GPL v2, the same license as asciiquarium — see [COPYING](COPYING).
+GPL v2 or later. See [COPYING](COPYING).
