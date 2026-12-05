@@ -95,6 +95,14 @@ class Log:
         self.vy = 0.0
         self.fuel = self.full = random.uniform(*LOG_BURN)
         self.burning = False   # not until it has landed
+        self.lit_for = 0.0     # seconds since it caught
+
+    def power(self):
+        """How hard it's burning: it catches, burns steadily, dies down."""
+        if not self.burning:
+            return 0.0
+        c = self.charred
+        return min(1.0, self.lit_for / 4.0) * (1.0 if c < 0.8 else (1 - c) * 5)
 
     @property
     def falling(self):
@@ -142,11 +150,12 @@ class Fireplace:
         self.wind = 0.0
         self.restock = random.uniform(2, 6)
         self.flare = 0.0
+        self.strength = 0.0    # how much wood is burning, eased
         # start with room in the grate for one more log
         for _ in range(MAX_LOGS - 1):
             log = self.add_log(drop=False)
             if log:
-                log.burning = True
+                log.burning, log.lit_for = True, 60.0
                 log.fuel = random.uniform(0.6, 1.0) * log.full
         # let the fire get going before the first frame
         for _ in range(self.oh + 5):
@@ -254,6 +263,7 @@ class Fireplace:
                     self.flare = 1.0
             elif log.burning:
                 log.fuel -= dt
+                log.lit_for += dt
         for log in [l for l in self.logs if l.fuel <= 0]:
             self.logs.remove(log)
             self.burst(log.x + log.length // 2, int(log.y), 8)
@@ -288,8 +298,7 @@ class Fireplace:
             if not log.burning:
                 continue
             # fresh logs catch, then burn steadily, then die down
-            c = log.charred
-            power = min(1.0, c * 8) * (1.0 if c < 0.8 else (1 - c) * 5)
+            power = log.power()
             power = 0.55 + 0.45 * power if log.slot < 2 else 0.35 * power
             for i in range(log.length):
                 x = log.x + i
@@ -323,7 +332,12 @@ class Fireplace:
         lean_odds = abs(self.wind) * 0.5
         # each cell is the average of the cells under it, a little cooler:
         # heat rises, spreads and fades, and flames come out as smooth shapes
-        cool = 0.75 / max(4.0, oh * 0.75)
+        # more wood burning, taller flames: about 40% of the firebox with
+        # one log, 60% with two and 85% with three
+        target = sum(log.power() for log in self.logs) + 0.6 * self.flare
+        self.strength += (target - self.strength) * min(1.0, dt * 1.2)
+        reach = 0.16 + 0.17 * max(0.5, self.strength)
+        cool = 0.75 / max(4.0, oh * reach)
         last = ow - 1
         for y in range(oh - 1):
             row, below = heat[y], heat[y + 1]
@@ -337,6 +351,17 @@ class Fireplace:
                 v = (below[l] + below[c] + below[r] + below2[c]) * 0.25 \
                     - cool * (0.5 + rnd())
                 row[x] = v if v > 0 else 0.0
+        # a log on top burns where it sits, so flames rise from it too
+        for log in self.logs:
+            if log.slot == 2 and log.burning and not log.falling:
+                y = int(log.y) - 1
+                power = log.power()
+                if 0 <= y < oh and power > 0:
+                    row = heat[y]
+                    for i in range(1, log.length - 1):
+                        x = log.x + i
+                        if 0 <= x < ow and rnd() < 0.6:
+                            row[x] = max(row[x], power * (0.45 + 0.3 * rnd()))
         # stray sparks
         total = sum(source) / max(1, ow)
         if random.random() < total * 6 * dt:

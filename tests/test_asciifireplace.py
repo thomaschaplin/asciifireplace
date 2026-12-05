@@ -94,6 +94,27 @@ class FireplaceTest(unittest.TestCase):
         fire.flare = 0.0
         self.assertGreater(calm, sum(fire.intensity()))
 
+    def test_more_logs_make_a_bigger_fire(self):
+        def fire_with(n):
+            random.seed(10)
+            fire = af.Fireplace(80, 24)
+            fire.logs, fire.restock = [], 1e9
+            for _ in range(n):
+                log = fire.add_log(drop=False)
+                log.burning, log.fuel = True, log.full * 0.5
+                log.lit_for = 60.0
+            lit = 0
+            for i in range(af.FPS * 10):
+                fire.update(TICK)
+                for log in fire.logs:
+                    log.fuel = log.full * 0.5      # hold them mid-burn
+                if i >= af.FPS * 4:
+                    lit += flames(fire)
+            return lit
+        one, two, three = fire_with(1), fire_with(2), fire_with(3)
+        self.assertGreater(two, one * 1.5)
+        self.assertGreater(three, two * 1.3)
+
     def test_a_new_log_drops_in_and_catches(self):
         random.seed(5)
         fire = af.Fireplace(80, 24)
