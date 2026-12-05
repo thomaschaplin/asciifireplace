@@ -37,7 +37,9 @@ ___________ ________|_____________________________________|________ ____________
 The fire burns in a brick fireplace under a wooden mantel. The flames
 flicker, sway in the draught and leap up when a new log goes on. Logs
 settle into the grate, glow as they burn, char and crumble away. When the
-fire gets low, someone puts another log on, so it never goes out. Sparks
+fire gets low, someone puts another log on, so it never goes out.
+Or press `l` to put one on yourself: it drops into the grate and the
+fire leaps up. If the grate is full, `l` gives the fire a poke instead. Sparks
 drift up the chimney, and embers glow in the bed of the fire.
 
 It's all in colour, and it fits whatever size your terminal is.
@@ -62,7 +64,7 @@ windows-curses` first.
 
 | Key           | Action                                  |
 |---------------|-----------------------------------------|
-| `l` / `Enter` | put another log on (up to three)        |
+| `l` / `Enter` | put another log on, or poke the fire    |
 | `p` / `space` | pause / unpause                         |
 | `r`           | redraw                                  |
 | `q` / `Esc`   | quit                                    |

@@ -69,6 +69,31 @@ class FireplaceTest(unittest.TestCase):
         self.assertEqual(sum(1 for a in added if a), af.MAX_LOGS)
         self.assertEqual(len({log.slot for log in fire.logs}), af.MAX_LOGS)
 
+    def test_l_puts_a_log_on_straight_away(self):
+        random.seed(8)
+        fire = af.Fireplace(80, 24)
+        before = len(fire.logs)
+        log = fire.stoke()
+        self.assertIsNotNone(log)
+        self.assertEqual(len(fire.logs), before + 1)
+        self.assertTrue(log.falling)
+
+    def test_l_on_a_full_grate_pokes_the_fire(self):
+        random.seed(9)
+        fire = af.Fireplace(80, 24)
+        while fire.add_log():
+            pass
+        run(fire, 3)
+        fire.sparks, fire.flare = [], 0.0
+        logs = list(fire.logs)
+        self.assertIsNone(fire.stoke())
+        self.assertEqual(fire.logs, logs)
+        self.assertEqual(fire.flare, 1.0)
+        self.assertGreater(len(fire.sparks), 0)
+        calm = sum(fire.intensity())
+        fire.flare = 0.0
+        self.assertGreater(calm, sum(fire.intensity()))
+
     def test_a_new_log_drops_in_and_catches(self):
         random.seed(5)
         fire = af.Fireplace(80, 24)
@@ -87,7 +112,7 @@ class FireplaceTest(unittest.TestCase):
             if not fire.holds_logs:
                 self.assertEqual(fire.logs, [])
                 continue
-            self.assertEqual(len(fire.logs), af.MAX_LOGS, (w, h))
+            self.assertEqual(len(fire.logs), af.MAX_LOGS - 1, (w, h))
             for x, y in fire.slots():
                 self.assertGreaterEqual(x, 0, (w, h))
                 self.assertLessEqual(x + fire.log_length(), fire.ow, (w, h))
