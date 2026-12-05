@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""
+asciifireplace - a crackling fire in your terminal.
+
+A tiny, dependency-free ASCII animation in the spirit of asciiquarium:
+a fire burns in a brick fireplace, logs settle and burn down, new ones
+are put on, and sparks drift up the chimney.
+
+Keys:  q quit   p pause   l add a log   r redraw
+
+Copyright (C) 2026 Thomas Chaplin
+Licensed under the GNU GPL, version 2 or later. See COPYING.
+"""
+
+import curses
+import random
+import sys
+import time
+
+VERSION = "1.0"
+FPS = 20
+
+COLORS = {
+    "k": curses.COLOR_BLACK, "r": curses.COLOR_RED, "g": curses.COLOR_GREEN,
+    "y": curses.COLOR_YELLOW, "b": curses.COLOR_BLUE,
+    "m": curses.COLOR_MAGENTA, "c": curses.COLOR_CYAN, "w": curses.COLOR_WHITE,
+}
+
+# Heat (0..1) -> what a flame looks like there. Hotter is brighter, and
+# the character is picked at random from the set each frame, which is
+# most of what makes it flicker.
+FLAME = [
+    (0.05, " ", None),
+    (0.10, ".", "r"),
+    (0.16, ":", "r"),
+    (0.23, "^", "R"),
+    (0.31, "*", "R"),
+    (0.40, "(", "Y"),
+    (0.50, "%", "Y"),
+    (0.62, "#", "Y"),
+    (9.99, "@", "W"),
+]
+EMBERS = [(0.25, ".,", "r"), (0.5, ".:*", "R"), (0.8, ":*o", "R"),
+          (9.99, "*o@", "Y")]
+
+LOG_BURN = (100.0, 160.0)    # seconds a log lasts
+MAX_LOGS = 3
+
+
+def lookup(table, heat):
+    for limit, chars, colour in table:
+        if heat < limit:
+            return chars, colour
+    return table[-1][1], table[-1][2]
+
+
+# ---------------------------------------------------------------------------
+# Canvas: a plain character grid, painted then copied to curses in runs
+# ---------------------------------------------------------------------------
+
+class Canvas:
+    def __init__(self, width, height):
+        self.width, self.height = width, height
+        self.chars = [[" "] * width for _ in range(height)]
+        self.cols = [["w"] * width for _ in range(height)]
+
+    def put(self, x, y, ch, colour):
+        if 0 <= x < self.width and 0 <= y < self.height:
+            self.chars[y][x] = ch
+            self.cols[y][x] = colour
+
+    def text(self, x, y, s, colour):
+        for i, ch in enumerate(s):
+            self.put(x + i, y, ch, colour)
+
+    def copy_from(self, other):
+        self.chars = [row[:] for row in other.chars]
+        self.cols = [row[:] for row in other.cols]
+
+    def dump(self):
+        return "\n".join("".join(r).rstrip() for r in self.chars)
+
+
+# ---------------------------------------------------------------------------
+# Logs
+# ---------------------------------------------------------------------------
+
+class Log:
+    """A log on the fire, two rows tall, burning down from `fuel`."""
+
+    def __init__(self, x, y, length, slot):
+        self.x, self.length, self.slot = x, length, slot
+        self.y = float(y)
+        self.target_y = y
+        self.vy = 0.0
+        self.fuel = self.full = random.uniform(*LOG_BURN)
+        self.burning = False   # not until it has landed
+
+    @property
+    def falling(self):
+        return self.y < self.target_y
+
+    @property
+    def charred(self):
+        """0 for a fresh log, 1 for one that is nearly gone."""
+        return 1.0 - self.fuel / self.full
+
+    def draw(self, canvas, ox, oy):
+        x, y, n = ox + self.x, oy + int(round(self.y)), self.length
+        c = self.charred
+        bark, end = ("y", "y") if c < 0.6 else ("r", "R")
+        canvas.text(x + 1, y, "_" * (n - 2), bark)
+        canvas.text(x, y + 1, "(" + "_" * (n - 2) + ")", bark)
+        canvas.put(x + n - 1, y + 1, ")", end)
+        if not self.burning:
+            return
+        # glowing patches on the bark, more of them as it burns down
+        for i in range(1, n - 1):
+            if random.random() < 0.08 + 0.5 * c:
+                canvas.put(x + i, y, random.choice(".:*"),
+                           random.choice("rRY" if c > 0.3 else "rR"))
+        if c > 0.75:
+            for i in range(1, n - 1):
+                if random.random() < c - 0.5:
+                    canvas.put(x + i, y + 1, random.choice(".:_"), "r")
+
+
+# ---------------------------------------------------------------------------
+# The fireplace
+# ---------------------------------------------------------------------------
+
+class Fireplace:
+    def __init__(self, width, height):
+        self.width, self.height = width, height
+        self.layout()
+        self.background = Canvas(width, height)
+        self.build_background()
+        self.heat = [[0.0] * self.ow for _ in range(self.oh)]
+        self.lumps = [random.uniform(0.6, 1.1) for _ in range(self.ow)]
+        self.logs = []
+        self.sparks = []
+        self.wind = 0.0
+        self.restock = random.uniform(2, 6)
+        for _ in range(MAX_LOGS):
+            log = self.add_log(drop=False)
+            if log:
+                log.burning = True
+                log.fuel = random.uniform(0.6, 1.0) * log.full
+        # let the fire get going before the first frame
+        for _ in range(self.oh + 5):
+            self.burn(1.0 / FPS)
+
+    # -- layout ---------------------------------------------------------------
+    def layout(self):
+        W, H = self.width, self.height
+        self.framed = W >= 28 and H >= 12
+        if not self.framed:
+            # too small for a fireplace: just the fire
+            self.ox, self.oy, self.ow, self.oh = 0, 0, max(1, W), max(1, H)
+            return
+        fw = min(W - 6, max(24, int(W * 0.62)))
+        self.fx = (W - fw) // 2                # outer left of the surround
+        self.fw = fw
+        self.side = max(3, fw // 8)            # width of the stone sides
+        # wall above the mantel only if there's room to spare for it
+        self.mantel_y = max(0, min(H // 5, H - 20))
+        self.hearth_y = H - 2
+        self.ox = self.fx + self.side
+        self.oy = self.mantel_y + 4            # below mantel and lintel
+        self.ow = fw - 2 * self.side
+        self.oh = self.hearth_y - self.oy
+
+    def build_background(self):
+        bg = self.background
+        W, H = self.width, self.height
+        if not self.framed:
+            return
+        # brick wall
+        for y in range(H):
+            shift = 0 if y % 2 else 3
+            for x in range(W):
+                bg.put(x, y, "|" if (x + shift) % 6 == 0 else "_", "r")
+
+        fx, fw, side = self.fx, self.fw, self.side
+        my, hy = self.mantel_y, self.hearth_y
+        # stone surround: big grey blocks, two rows tall
+        for y in range(my + 2, hy):
+            course = (y - my) // 2
+            shift = 0 if course % 2 else 4
+            bottom = (y - my) % 2 == 1
+            for x in range(fx, fx + fw):
+                joint = (x - fx + shift) % 8 == 0
+                bg.put(x, y, "|" if joint else "_" if bottom else " ", "w")
+        for y in range(my + 2, hy):
+            bg.put(fx, y, "|", "W")
+            bg.put(fx + fw - 1, y, "|", "W")
+        # the opening, with a lintel over it
+        bg.text(self.ox - 1, self.oy - 1, " " + "_" * self.ow + " ", "W")
+        for y in range(self.oy, hy):
+            bg.text(self.ox - 1, y, "|" + " " * self.ow + "|", "W")
+        # mantel shelf
+        mx, mw = fx - 3, fw + 6
+        bg.text(mx, my, " " + "_" * (mw - 2) + " ", "y")
+        bg.text(mx, my + 1, "[" + "_" * (mw - 2) + "]", "y")
+        # corbels under the shelf
+        bg.text(fx, my + 2, "\\" + "_" * (side - 2) + "/", "y")
+        bg.text(fx + fw - side, my + 2, "\\" + "_" * (side - 2) + "/", "y")
+        # skirting and floor either side, then the hearth stone
+        bg.text(0, hy, "_" * W, "y")
+        bg.text(0, hy + 1, " " * W, "w")
+        hx, hw = fx - 4, fw + 8
+        bg.text(hx, hy, " " + "_" * (hw - 2) + " ", "W")
+        bg.text(hx, hy + 1, "[" + "_" * (hw - 2) + "]", "W")
+        # the opening's bottom edge is the hearth too
+        bg.text(self.ox - 1, hy, "|" + "_" * self.ow + "|", "W")
+
+    # -- logs -----------------------------------------------------------------
+    def log_length(self):
+        return max(4, min(30, (self.ow - 4) // 2))
+
+    def slots(self):
+        """Where logs rest: two side by side, one across the top."""
+        n, cx, bed = self.log_length(), self.ow // 2, self.oh - 3
+        return [(cx - n - 1, bed), (cx + 1, bed), (cx - n // 2, bed - 2)]
+
+    @property
+    def holds_logs(self):
+        """Is the firebox big enough to put logs in?"""
+        return self.oh >= 6 and self.ow >= 10
+
+    def add_log(self, drop=True):
+        if not self.holds_logs:
+            return None
+        taken = {log.slot for log in self.logs}
+        for i, (x, y) in enumerate(self.slots()):
+            if i not in taken:
+                log = Log(x, y, self.log_length(), i)
+                if drop:
+                    log.y = -2.0
+                self.logs.append(log)
+                return log
+        return None
+
+    def settle_logs(self, dt):
+        for log in self.logs:
+            if log.falling:
+                log.vy += 40 * dt
+                log.y = min(log.target_y, log.y + log.vy * dt)
+                if not log.falling:
+                    log.burning = True
+                    self.burst(log.x + log.length // 2, int(log.y), 12)
+            elif log.burning:
+                log.fuel -= dt
+        for log in [l for l in self.logs if l.fuel <= 0]:
+            self.logs.remove(log)
+            self.burst(log.x + log.length // 2, int(log.y), 8)
+            # a log resting on it drops into its place
+            if log.slot < 2:
+                for top in self.logs:
+                    if top.slot == 2:
+                        x, y = self.slots()[log.slot]
+                        top.slot, top.x, top.target_y, top.vy = log.slot, x, y, 0
+                        top.burning = False
+        # someone puts another log on when the fire gets low
+        if len(self.logs) < 2:
+            self.restock -= dt
+            if self.restock <= 0:
+                self.add_log()
+                self.restock = random.uniform(4, 12)
+
+    def intensity(self):
+        """How strongly each column of the fire bed is burning."""
+        source = [0.0] * self.ow
+        for log in self.logs:
+            if not log.burning:
+                continue
+            # fresh logs catch, then burn steadily, then die down
+            c = log.charred
+            power = min(1.0, c * 8) * (1.0 if c < 0.8 else (1 - c) * 5)
+            power = 0.55 + 0.45 * power if log.slot < 2 else 0.35 * power
+            for i in range(log.length):
+                x = log.x + i
+                if 0 <= x < self.ow:
+                    taper = min(1.0, (min(i, log.length - 1 - i) + 1) / 3)
+                    source[x] = min(1.0, source[x] + power * taper)
+        if not self.logs:
+            # no logs, just the glow of the embers
+            for x in range(self.ow):
+                source[x] = 0.25
+        return source
+
+    # -- fire -----------------------------------------------------------------
+    def burn(self, dt):
+        ow, oh, heat = self.ow, self.oh, self.heat
+        # the fire bed: hot under the logs, sparking at random, so tongues
+        # of flame start and stop; some patches burn hotter than others
+        source = self.intensity()
+        bottom, lumps, rnd = heat[oh - 1], self.lumps, random.random
+        for x in range(ow):
+            lumps[x] = max(0.6, min(1.2, lumps[x] + (rnd() - 0.5) * 0.12))
+            bottom[x] = source[x] * lumps[x] * (1.0 if rnd() < 0.55 else 0.35)
+        # a draught that wanders, so the flames lean and sway
+        self.wind += random.uniform(-0.08, 0.08)
+        self.wind = max(-0.6, min(0.6, self.wind * 0.98))
+        lean_by = 1 if self.wind > 0 else -1
+        lean_odds = abs(self.wind) * 0.5
+        # each cell is the average of the cells under it, a little cooler:
+        # heat rises, spreads and fades, and flames come out as smooth shapes
+        cool = 0.75 / max(4.0, oh * 0.75)
+        last = ow - 1
+        for y in range(oh - 1):
+            row, below = heat[y], heat[y + 1]
+            below2 = heat[y + 2] if y + 2 < oh else below
+            lean = lean_by if rnd() < lean_odds else 0
+            for x in range(ow):
+                c = x - lean
+                c = 0 if c < 0 else last if c > last else c
+                l = c - 1 if c > 0 else c
+                r = c + 1 if c < last else c
+                v = (below[l] + below[c] + below[r] + below2[c]) * 0.25 \
+                    - cool * (0.5 + rnd())
+                row[x] = v if v > 0 else 0.0
+        # stray sparks
+        total = sum(source) / max(1, ow)
+        if random.random() < total * 6 * dt:
+            x = random.randrange(ow)
+            self.spark(x, oh - 4)
+
+    def spark(self, x, y):
+        self.sparks.append([float(x), float(y), random.uniform(-1.5, 1.5),
+                            random.uniform(-9, -4), random.uniform(0.8, 2.2)])
+
+    def burst(self, x, y, n):
+        for _ in range(n):
+            self.spark(x + random.randint(-3, 3), y)
+
+    def move_sparks(self, dt):
+        alive = []
+        for s in self.sparks:
+            s[0] += s[2] * dt + random.uniform(-0.3, 0.3)
+            s[1] += s[3] * dt
+            s[4] -= dt
+            if s[4] > 0 and s[1] >= 0 and 0 <= s[0] < self.ow:
+                alive.append(s)
+        self.sparks = alive
+
+    # -- the tick -------------------------------------------------------------
+    def update(self, dt):
+        self.settle_logs(dt)
+        self.burn(dt)
+        self.move_sparks(dt)
+
+    def draw(self, canvas):
+        canvas.copy_from(self.background)
+        ox, oy, ow, oh = self.ox, self.oy, self.ow, self.oh
+        choice = random.choice
+        for y in range(oh):
+            row = self.heat[y]
+            table = EMBERS if y == oh - 1 and self.framed else FLAME
+            for x in range(ow):
+                chars, colour = lookup(table, row[x])
+                if colour:
+                    canvas.put(ox + x, oy + y, choice(chars), colour)
+        for log in sorted(self.logs, key=lambda l: l.y):
+            log.draw(canvas, ox, oy)
+        for x, y, _, _, life in self.sparks:
+            colour = "Y" if life > 1.2 else "R" if life > 0.5 else "r"
+            canvas.put(ox + int(x), oy + int(y), "*" if life > 1.4 else ".",
+                       colour)
+
+
+# ---------------------------------------------------------------------------
+# Terminal
+# ---------------------------------------------------------------------------
+
+class Screen:
+    def __init__(self, stdscr):
+        self.scr = stdscr
+        curses.curs_set(0)
+        stdscr.nodelay(True)
+        stdscr.keypad(True)
+        self.pairs = {}
+        if curses.has_colors():
+            curses.start_color()
+            try:
+                curses.use_default_colors()
+                bg = -1
+            except curses.error:
+                bg = curses.COLOR_BLACK
+            for i, (k, c) in enumerate(COLORS.items(), start=1):
+                curses.init_pair(i, c, bg)
+                self.pairs[k] = curses.color_pair(i)
+                self.pairs[k.upper()] = curses.color_pair(i) | curses.A_BOLD
+        else:
+            for k in COLORS:
+                self.pairs[k] = self.pairs[k.upper()] = 0
+
+    def size(self):
+        h, w = self.scr.getmaxyx()
+        return w, h
+
+    def paint(self, canvas):
+        scr, pairs = self.scr, self.pairs
+        last_row = canvas.height - 1
+        for y in range(canvas.height):
+            chars, cols = canvas.chars[y], canvas.cols[y]
+            x, n = 0, canvas.width
+            if y == last_row:
+                n -= 1  # curses refuses to write the bottom-right cell
+            while x < n:
+                c = cols[x]
+                end = x + 1
+                while end < n and cols[end] == c:
+                    end += 1
+                try:
+                    scr.addstr(y, x, "".join(chars[x:end]), pairs.get(c, 0))
+                except curses.error:
+                    pass
+                x = end
+        scr.noutrefresh()
+        curses.doupdate()
+
+
+def run(stdscr):
+    screen = Screen(stdscr)
+    w, h = screen.size()
+    fire, canvas = Fireplace(w, h), Canvas(w, h)
+    paused = False
+    last = time.monotonic()
+    while True:
+        key = stdscr.getch()
+        if key in (ord("q"), ord("Q"), 27):
+            return
+        if key in (ord("p"), ord("P"), ord(" ")):
+            paused = not paused
+        if key in (ord("l"), ord("L"), 10, 13, curses.KEY_ENTER):
+            fire.add_log()
+        if key in (ord("r"), ord("R"), curses.KEY_RESIZE):
+            curses.update_lines_cols()
+            w, h = screen.size()
+            stdscr.clear()
+            fire, canvas = Fireplace(w, h), Canvas(w, h)
+
+        now = time.monotonic()
+        dt, last = min(now - last, 0.25), now
+        if not paused:
+            fire.update(dt)
+            fire.draw(canvas)
+            screen.paint(canvas)
+        time.sleep(max(0.0, 1.0 / FPS - (time.monotonic() - now)))
+
+
+def snapshot(width=80, height=24, seconds=5.0, seed=None):
+    """Run the fire without a terminal and return the final frame as text."""
+    if seed is not None:
+        random.seed(seed)
+    fire, canvas = Fireplace(width, height), Canvas(width, height)
+    for _ in range(int(seconds * FPS)):
+        fire.update(1.0 / FPS)
+    fire.draw(canvas)
+    return canvas.dump()
+
+
+USAGE = """usage: asciifireplace [-h] [-v] [--snapshot]
+
+A crackling fire in your terminal.
+
+options:
+  -h, --help     show this help and exit
+  -v, --version  show the version and exit
+  --snapshot     print one frame as plain text and exit
+
+keys:  q quit   p pause   l add a log   r redraw
+"""
+
+
+def main(argv):
+    if "-h" in argv or "--help" in argv:
+        print(USAGE, end="")
+        return 0
+    if "-v" in argv or "--version" in argv:
+        print("asciifireplace", VERSION)
+        return 0
+    if "--snapshot" in argv:
+        print(snapshot())
+        return 0
+    try:
+        curses.wrapper(run)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

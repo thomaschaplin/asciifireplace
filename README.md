@@ -1,68 +1,57 @@
-# asciifarm
+# asciifireplace
 
-Enjoy the farm animals from the safety of your own terminal!
+Sit by the fire, from the comfort of your own terminal.
 
-`asciifarm` is a farmyard in ASCII art, in the spirit of the wonderful
-[asciiquarium](https://github.com/cmatsuoka/asciiquarium). It's a single
-Python file with **no dependencies**: if you have Python 3, you can run it.
+`asciifireplace` is a crackling fire in ASCII art, in the spirit of the
+wonderful [asciiquarium](https://github.com/cmatsuoka/asciiquarium).
+It's a single Python file with **no dependencies**: if you have Python 3,
+you can run it.
 
 ```
-                                                                                   ____\  |  /
-                                                                                 /\ || /\---. .'
-                                                   .--.                         |  |  |  |   ) --
-                                                .-(    ).                        \ |  | /---' '.
-              .--.                             (___.__)__)                        \ \/ /  |  \
-           .-(    ).                                                               \__/
-     \/   (__.-~~~-.)                                                               ||
-._.-~'^'~-..'  ~ ~  '.-~'^~-._._.-~'^'~-._.-~^~-.__.-~'^~-._._.-~'^'~-._.-~^~-.__.-~'^~-._._.-~'^'~-
---+-------(  ~    ~   )---+-------+-------+-------+-------+-------+-------+-------+-------+-------+-
---+-------+'.  ~   ~.'----+-------+-------+-------+-------+-------+-------+-------+-------+-------+-
-  |       |  '-.__.-'     |       |       |       |       |       |       |       |       |       |
-               | |
-               | |
-
-                                                              .-,
-                                                              _\ \
-                                             moo          ___/  o \
-            .------------------------.                    \_____   \____________,/
-|          /   @@@@       @@@         \                }{    |/ \               |
-|         /(  @@@@@@     @@@@@         \                     '   \ ____.-'''''-._
-          | \  @@@@       @@            \  /\ }{              | | _.-' __________'-._      .--.
-          |  \___________________/\      \/  \_               ".-'    |\        /|   '-.  /    \
-          *    || ||  w     || ||  \      o  _)               /_______| \  ..  / |______\|------|
-               || ||        || ||   \______(_)                 |      |  \    /  |      ||      |
-               "" ""        "" ""      ,\|/,                   | [==] |   \  /   | [==] ||      |
-                                                               |      |   /  \   |      ||------|
-                                                               |      |  /    \  |      ||      |
-                                                               |      | /      \ |      ||      |
-                                                               |______|/________\|______||______|
-\\|       %     * |//\|/|//\\|   \|/ o \|/      \|/|//         \|/    o \\| @  %  @       \|/\\|\|/
+___|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|____
+|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_
+___|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|____
+|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_
+___|_____|__ _____________________________________________________ __|_____|____
+|_____|_____[_____________________________________________________]_____|_____|_
+___|_____|_____\____/  |       |       |       |       |  \____/_____|_____|____
+|_____|_____|__|____ _____________________________________ ____|__|_____|_____|_
+___|_____|_____|   ||                                     ||   |_____|_____|____
+|_____|_____|__|___||         .. .                        ||___|__|_____|_____|_
+___|_____|_____|    |       ....:..          .            |    |_____|_____|____
+|_____|_____|__|____|      ::::^:^..                      |____|__|_____|_____|_
+___|_____|_____|   ||    :^^***(***:        .             ||   |_____|_____|____
+|_____|_____|__|___||     :^.*(((((^:             ..      ||___|__|_____|_____|_
+___|_____|_____|    |    ..^^*((%((*^    .:..   ..... .   |    |_____|_____|____
+|_____|_____|__|____|   :**(*((.((*:  .:*^:: ..::^:.      |____|__|_____|_____|_
+___|_____|_____|   ||    ^*(*(*((((^:   ^*(*^^^*^^.^:.    ||   |_____|_____|____
+|_____|_____|__|___||    :*(((((*_.*____:_____(%****^^.   ||___|__|_____|_____|_
+___|_____|_____|    |  :^***(%#(______________)%%(%(***.  |    |_____|_____|____
+|_____|_____|__|____|.(_.__________*_^:((______________   |____|__|_____|_____|_
+___|_____|_____|   || (______________)*((______________)  ||   |_____|_____|____
+|_____|_____|__|___||..*oo::.**.o.@*o**.o:o*.::.:.*@@.:.,,||___|__|_____|_____|_
+___________ ________|_____________________________________|________ ____________
+           [_______________________________________________________]
 ```
 
-Cows, sheep, pigs, horses, goats, ducks, cats and chickens (some with a
-line of chicks in tow) wander the pasture at their own pace. They stop to
-graze or peck, and now and then they say something. Overhead, clouds drift
-past the sun, birds flit by and butterflies wander the field.
+The fire burns in a brick fireplace under a wooden mantel. The flames
+flicker, sway in the draught and leap up when a new log goes on. Logs
+settle into the grate, glow as they burn, char and crumble away. When the
+fire gets low, someone puts another log on, so it never goes out. Sparks
+drift up the chimney, and embers glow in the bed of the fire.
 
-Every so often something bigger turns up:
-
-* on the ground: a tractor, the farmer with a pitchfork, a dog chasing
-  the cat, a fox chasing a chicken, or a stampede
-* in the sky: a hot air balloon, a flock of geese, a plane towing a
-  banner, or a UFO
-
-It's all in colour, and it scales to whatever size your terminal is.
+It's all in colour, and it fits whatever size your terminal is.
 
 ## Running it
 
 ```sh
-./asciifarm
+./asciifireplace
 ```
 
 Or put it somewhere on your `PATH`:
 
 ```sh
-install -m 755 asciifarm /usr/local/bin/asciifarm
+install -m 755 asciifireplace /usr/local/bin/asciifireplace
 ```
 
 It needs Python 3.6 or newer, which comes with the `curses` module it
@@ -71,44 +60,43 @@ windows-curses` first.
 
 ### Keys
 
-| Key           | Action                       |
-|---------------|------------------------------|
-| `q` / `Esc`   | quit                         |
-| `p` / `space` | pause / unpause              |
-| `r`           | redraw (builds a new farm)   |
+| Key           | Action                                  |
+|---------------|-----------------------------------------|
+| `l` / `Enter` | put another log on (up to three)        |
+| `p` / `space` | pause / unpause                         |
+| `r`           | redraw                                  |
+| `q` / `Esc`   | quit                                    |
 
-The farm rebuilds itself to fit when you resize the terminal.
+The fireplace rebuilds itself to fit when you resize the terminal.
 
 ## How it works
 
-Everything is a sprite: a list of frames, a position, a velocity and a
-depth. Each tick the sprites move, then they're painted back to front
-onto a plain character grid, and that grid is copied to the terminal in
-runs of the same colour. Curses only sends the cells that changed, so
-the program uses very little CPU (about 1–2% on an 80×24 terminal).
+The flames aren't drawn: they're simulated. The firebox is a grid of
+heat values. Each frame, the bed of the fire is heated under the logs,
+sparking at random, and every cell above takes the average of the cells
+below it, a little cooler. Heat rises, spreads and fades, so flames come
+out as smooth tongues that start, stop and lean with a wandering
+draught. Each cell's heat picks its character and colour, from a dim red
+`.` at the tips to a white-hot `@` at the base.
 
-Art is drawn facing right and mirrored automatically for the trip left.
-An optional mask with the same shape as the art sets the colour of each
-character. Depth follows the field: animals further up the pasture walk
-behind the barn, and animals nearer the bottom walk in front of it.
-
-Adding an animal means drawing it once, plus a second set of legs for
-the walking stride, and adding one line to `build_species()`. Colours
-can be given per character (`{"@": "K"}` for a cow's patches) or by
-position, and are flipped along with the art.
+The brick wall, stone surround, mantel and hearth are drawn once. Each
+frame starts from that picture, and the fire, logs and sparks are
+painted on top. The result is copied to the terminal in runs of the same
+colour, and curses only sends the cells that changed. That's about 2% CPU
+on an 80x24 terminal.
 
 ## Tests
 
-The tests run headless, without a terminal. They check that the art and
-masks line up, run the farm at sizes from 1×1 up to 220×60, and send
-every event across the screen:
+The tests run headless, without a terminal. They check that the fire
+burns and never goes out, that logs drop in, catch, burn down and are
+replaced, that the grate holds no more than three logs, and that nothing
+escapes the firebox, at sizes from 1x1 up to 220x60:
 
 ```sh
 python3 -m unittest discover tests
 ```
 
-`./asciifarm --snapshot` prints a single frame as plain text, which is
-handy for checking art.
+`./asciifireplace --snapshot` prints a single frame as plain text.
 
 ## Credits
 
