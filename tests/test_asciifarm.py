@@ -78,6 +78,14 @@ class ArtTest(unittest.TestCase):
         self.assertEqual(af.mirror("/_\\"), "/_\\")
         self.assertEqual(af.mirror(" ab\nabc"), "ba \ncba")
 
+    def test_paint_follows_the_art_when_flipped(self):
+        right = af.Frame("(o>", "w", paint={">": "Y"})
+        left = af.Frame("(o>", "w", paint={">": "Y"}, flip=True)
+        self.assertEqual(sorted(right.cells),
+                         [(0, 0, "(", "w"), (1, 0, "o", "w"), (2, 0, ">", "Y")])
+        self.assertEqual(sorted(left.cells),
+                         [(0, 0, "<", "Y"), (1, 0, "o", "w"), (2, 0, ")", "w")])
+
 
 class FarmTest(unittest.TestCase):
     def run_farm(self, farm, seconds):
@@ -132,6 +140,19 @@ class FarmTest(unittest.TestCase):
                     self.assertLess(chick.x, hen.x)
                 else:
                     self.assertGreater(chick.x, hen.x + hen.width)
+
+    def test_changing_pose_keeps_the_feet_and_rear_in_place(self):
+        farm = af.Farm(120, 40)
+        cow = farm.species["cow"]
+        for speed in (2, -2):
+            a = af.Walker(*cow["walk"], 50, 20, 100, speed, idle=cow["idle"])
+            feet, rear = a.y + a.height, (a.x if speed > 0 else a.x + a.width)
+            a.rest(10, farm)
+            self.assertNotEqual(a.frames, a.walk[0 if speed > 0 else 1])
+            for _ in range(3):
+                self.assertEqual(a.y + a.height, feet)
+                self.assertEqual(a.x if speed > 0 else a.x + a.width, rear)
+                a.update(1.0, farm)
 
 
 if __name__ == "__main__":

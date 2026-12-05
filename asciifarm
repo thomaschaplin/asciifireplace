@@ -57,19 +57,28 @@ def mirror(art, width=None, swap=True):
 
 
 class Frame:
-    """One pre-digested picture: a list of (dx, dy, char, colour) cells."""
+    """One pre-digested picture: a list of (dx, dy, char, colour) cells.
+
+    Colour comes from, in order: the mask, then paint (a dict of
+    character -> colour, or a function (x, y, char) -> colour or None),
+    then the sprite colour. With flip=True the finished picture is
+    mirrored, so masks and paint are always written for the right-facing
+    art.
+    """
 
     __slots__ = ("cells", "width", "height")
 
-    def __init__(self, art, color="w", mask=None, solid=True):
+    def __init__(self, art, color="w", mask=None, solid=True, paint=None,
+                 flip=False):
         rows = lines_of(art)
         mrows = lines_of(mask) if mask else []
+        if isinstance(paint, dict):
+            paint = _dict_paint(paint)
         self.height = len(rows)
         self.width = max(len(r) for r in rows)
         self.cells = []
         for y, row in enumerate(rows):
-            stripped = row.strip()
-            if not stripped:
+            if not row.strip():
                 continue
             left = len(row) - len(row.lstrip())
             right = len(row.rstrip())
@@ -78,21 +87,25 @@ class Frame:
                 ch = row[x]
                 if ch == " " and not solid:
                     continue
-                c = mrow[x] if x < len(mrow) and mrow[x] != " " else color
-                self.cells.append((x, y, ch, c))
+                c = mrow[x] if x < len(mrow) and mrow[x] != " " else None
+                if c is None and paint:
+                    c = paint(x, y, ch)
+                c = c or color
+                if flip:
+                    self.cells.append((self.width - 1 - x, y,
+                                       ch.translate(MIRROR), c))
+                else:
+                    self.cells.append((x, y, ch, c))
 
 
-def frames(arts, color="w", masks=None, solid=True, flip=False):
+def _dict_paint(colours):
+    return lambda x, y, ch: colours.get(ch)
+
+
+def frames(arts, color="w", masks=None, solid=True, flip=False, paint=None):
     """Build Frames from a list of art strings, optionally mirrored."""
-    out = []
-    for i, art in enumerate(arts):
-        mask = masks[i] if masks else None
-        if flip:
-            width = max(len(r) for r in lines_of(art))
-            art = mirror(art)
-            mask = mirror(mask, width, swap=False) if mask else None
-        out.append(Frame(art, color, mask, solid))
-    return out
+    return [Frame(art, color, masks[i] if masks else None, solid, paint, flip)
+            for i, art in enumerate(arts)]
 
 
 # ---------------------------------------------------------------------------
@@ -166,8 +179,7 @@ class Walker(Sprite):
         if self.resting > 0:
             self.resting -= dt
             if self.resting <= 0:
-                self.frames = self.walk[0 if self.speed > 0 else 1]
-                self.frame = 0
+                self.pose(self.walk[0 if self.speed > 0 else 1])
                 self.dx = self.speed
                 for f in self.followers:
                     f.resume()
@@ -182,11 +194,19 @@ class Walker(Sprite):
         self.dx = 0
         self.frame = 0
         if self.idle_frames:
-            self.frames = self.idle_frames[0 if self.speed > 0 else 1]
+            self.pose(self.idle_frames[0 if self.speed > 0 else 1])
         for f in self.followers:
             f.pause()
         if self.sound and random.random() < 0.5:
             self.speak(farm)
+
+    def pose(self, frames):
+        """Switch frames, keeping the feet and the rear end where they are."""
+        old_w, old_h = self.width, self.height
+        self.frames, self.frame = frames, 0
+        self.y += old_h - self.height
+        if self.speed < 0:
+            self.x += old_w - self.width
 
     def speak(self, farm):
         word = self.sound
@@ -359,236 +379,244 @@ GRASS = [r"""
 
 FLOWERS = ["@", "*", "o", "%"]
 
-# --- animals (facing right; legs alternate between the frames) -------------
+# --- animals ----------------------------------------------------------------
+# Drawn facing right. Each animal has two walking frames, with the legs
+# swapped over between them; the rest of the body stays still.
 
-COW = [r"""
-            ^__^
-  .--------/ oo \
- /|  @@     \__/
-' |    @@  |
-  |_|---|_|
-  /|    |\
-""", r"""
-            ^__^
-  .--------/ oo \
- /|  @@     \__/
-' |    @@  |
-  |_|---|_|
-   |\  /|
-"""]
-COW_MASK = [r"""
-            WWWW
-  WWWWWWWWWW WW W
- WW  kk     WmmW
-W W    kk  W
-  WWWWWWWWW
-  WW    WW
-""", r"""
-            WWWW
-  WWWWWWWWWW WW W
- WW  kk     WmmW
-W W    kk  W
-  WWWWWWWWW
-   WW  WW
+COW_BODY = r"""
+                             /\
+   .------------------------/  \_
+  /   @@@@       @@@         o  _)
+ /(  @@@@@@     @@@@@          (_)
+ | \  @@@@       @@      ,____/
+ |  \___________________/"""
+COW = [COW_BODY + r"""
+ *    || ||  w     || ||
+      || ||        || ||
+      "" ""        "" ""
+""", COW_BODY + r"""
+ *    // \\  w     // \\
+     //   \\      //   \\
+     "     "      "     "
 """]
 COW_GRAZE = [r"""
-
-  .--------.
- /|  @@     \^__^
-' |    @@  | \oo/
-  |_|---|_| (__)
-  /|    |\
+   .------------------------.
+  /   @@@@       @@@         \
+ /(  @@@@@@     @@@@@         \
+ | \  @@@@       @@            \  /\
+ |  \___________________/\      \/  \_
+ *    || ||  w     || ||  \      o  _)
+      || ||        || ||   \______(_)
+      "" ""        "" ""      ,\|/,
 """]
-COW_GRAZE_MASK = [r"""
+COW_PAINT = {"@": "K", '"': "K", "*": "K", "w": "M", ",": "g"}
 
-  WWWWWWWWWW
- WW  kk     WWWWW
-W W    kk  W WWWW
-  WWWWWWWWW Wmmm
-  WW    WW
-"""]
-
-SHEEP = [r"""
-   .-~~~~~-.
- .(  ,  ,  ),_
-(   ,   ,   (o\>
- '-.______.-'
-    /|   /|
-""", r"""
-   .-~~~~~-.
- .(  ,  ,  ),_
-(   ,   ,   (o\>
- '-.______.-'
-    |\   |\
+SHEEP_BODY = r"""
+      .-~~-.-~~-.-~~-.
+   .-(  ,    ,    ,   )-.  __
+  (  ,    ,    ,    ,   )/ o\=
+ (    ,    ,    ,    ,  (  _/
+  '-.,___.,____.,___.,-' `'"""
+SHEEP = [SHEEP_BODY + r"""
+      || ||      || ||
+      "" ""      "" ""
+""", SHEEP_BODY + r"""
+     //  \\     //  \\
+     "    "     "    "
 """]
 
-PIG = [r"""
-   ,--------.,^
- @(          o \
-  (         (oo)
-   `-------,--'
-    /|    /|
-""", r"""
-   ,--------.,^
- @(          o \
-  (         (oo)
-   `-------,--'
-    |\    |\
+
+def SHEEP_PAINT(x, y, ch):
+    if y >= 5:
+        return "K"                      # dark legs
+    if x >= 24 and ch not in "()":
+        return "K"                      # dark face
+    return "w" if ch == "," else None   # a little texture in the wool
+
+
+PIG_BODY = r"""
+      ,-----------------.  /\
+   @ /                   \/  \
+    (                     o   \__
+     (                       (oo)
+      \                   /`-'`
+       `-.__,--------.__,'"""
+PIG = [PIG_BODY + r"""
+         ||  ||     ||  ||
+         ""  ""     ""  ""
+""", PIG_BODY + r"""
+        //    \\   //    \\
+        "      "   "      "
+"""]
+PIG_PAINT = {'"': "m", "o": "k"}
+
+HORSE_BODY = r"""
+                          ,,
+                        _/ `\
+                      _/  o  \__
+                    _/  /'-.__  )
+   ________________/   /     `-'
+ ~(                    |
+~~ \  _______________ /"""
+HORSE = [HORSE_BODY + r"""
+    | |  | |      | |  | |
+    | |  | |      | |  | |
+    ' '  ' '      ' '  ' '
+""", HORSE_BODY + r"""
+    \ \  / /      \ \  / /
+     \ \/ /        \ \/ /
+     '    '        '    '
 """]
 
-HORSE = [r"""
-                __/\
-  ._____________/  o\__
- //               ____/
-// |  _________|
-   |_|        |_|
-   /|          |\
-""", r"""
-                __/\
-  ._____________/  o\__
- //               ____/
-// |  _________|
-   |_|        |_|
-    |\        /|
-"""]
-HORSE_MASK = [r"""
-                kkkk
-  k
- kk
-kk
-""", r"""
-                kkkk
-  k
- kk
-kk
+
+def HORSE_PAINT(x, y, ch):
+    if ch in "~," or (ch == "'" and y == 9):
+        return "K"                      # mane, tail and hooves
+    return None
+
+
+GOAT_BODY = r"""
+                   ,-.
+                  / /_
+                 / o  \___
+  \,____________/   _____/
+   |               / \|
+   |  ___________ /   '"""
+GOAT = [GOAT_BODY + r"""
+   | |  | |   | |  | |
+   " "  " "   " "  " "
+""", GOAT_BODY + r"""
+   / /  \ \   / /  \ \
+  "      "   "      "
 """]
 
-GOAT = [r"""
-           )
-        ,_(o>
-  ._____/ ''
- /|     |
-  ||   ||
-  ''   ''
-""", r"""
-           )
-        ,_(o>
-  ._____/ ''
- /|     |
-   \\   //
-   ''   ''
-"""]
+
+def GOAT_PAINT(x, y, ch):
+    if y <= 1:
+        return "y"                      # horns
+    if ch == '"':
+        return "K"
+    return None
+
 
 CHICKEN = [r"""
-   ,
- _(o>
-(__)
- /|
+         ,
+   ,    (o>
+  ((\__/ )
+   \  __/
+    `-'
+    _|\_
 """, r"""
-   ,
- _(o>
-(__)
- |\
-"""]
-CHICKEN_MASK = [r"""
-   r
-  W y
-WWW
- yy
-""", r"""
-   r
-  W y
-WWW
- yy
+         ,
+   ,    (o>
+  ((\__/ )
+   \  __/
+    `-'
+    _/|_
 """]
 CHICKEN_PECK = [r"""
-
- __,
-(__(o>
- /|
+  ,
+ ((\___
+  \    \ ,
+   `-'(o>
+   _|\_
 """]
-CHICKEN_PECK_MASK = [r"""
 
- WWr
-WWW Wy
- yy
-"""]
+
+def CHICKEN_PAINT(x, y, ch):
+    if ch == "," and x > 4:
+        return "R"                      # comb
+    if ch == ">":
+        return "Y"                      # beak
+    if y == 5 or (y == 4 and ch in "_|\\/"):
+        return "Y"                      # feet
+    return None
+
 
 CHICK = [r"""
+ _
 (o>
-^^
+(_)
+ ^^
 """, r"""
+ _
 (o>
-''
+(_)
+ ''
 """]
 
 DUCK = [r"""
-   _
- _(o)=
-(___)
-  ^
+         _
+       _(o)=
+  ____/  )
+ (  ___ /
+  `-----'
+    ^ ^
 """, r"""
-   _
- _(o)=
-(___)
-  v
-"""]
-DUCK_MASK = [r"""
-   g
- Wggyy
-WWWW
-  y
-""", r"""
-   g
- Wggyy
-WWWW
-  y
+         _
+       _(o)=
+  ____/  )
+ (  ___ /
+  `-----'
+    v v
 """]
 
-CAT = [r"""
-       /\_/\
- \____/ o o )
-  )      =v=
- /_/-\_/\_\
-""", r"""
-       /\_/\
- \____/ o o )
-  )      =v=
-  \_\-/_\/_/
+
+def DUCK_PAINT(x, y, ch):
+    if y <= 1 or (y == 2 and x >= 6):
+        return "Y" if ch == "=" else "G"   # green head, yellow bill
+    if y == 5:
+        return "Y"                          # feet
+    return None
+
+
+CAT_BODY = r"""
+  _              /\_/\
+ ( `\___________/ o.o )
+  `.           '  =Y=
+    \  ______   /"""
+CAT = [CAT_BODY + r"""
+    _||_    _||_
+""", CAT_BODY + r"""
+    _/\_    _/\_
+"""]
+CAT_PAINT = {"o": "G", "Y": "M"}
+
+DOG_BODY = r"""
+                    __
+  \,_______________/ o\___
+   |                 ___ _o
+   |  ____________  /  `'"""
+DOG = [DOG_BODY + r"""
+   | |  | |    | |  | |
+   " "  " "    " "  " "
+""", DOG_BODY + r"""
+   / /  \ \    / /  \ \
+  "      "    "      "
+"""]
+DOG_PAINT = {"o": "K", '"': "K"}
+
+FOX_BODY = r"""
+                           /\  /\
+  ,~~~~~-.________________/  \/  \
+ (_______                  o      >-.
+         `-.__________  ,_.--.____.-'"""
+FOX = [FOX_BODY + r"""
+           / /  / /  `-' \ \  \ \
+          '-'  '-'       '-'  '-'
+""", FOX_BODY + r"""
+           | |  | |  `-' | |  | |
+          '-'  '-'       '-'  '-'
 """]
 
-DOG = [r"""
-        __
-  \____/ o\__
-  /        __o
- /_/-\_/\_\
-""", r"""
-        __
-  \____/ o\__
-  /        __o
-  \_\-/_\/_/
-"""]
 
-FOX = [r"""
-                /\
-  .~~~~.______./ o\__
- (__.---'       .___>
-       /_/-\__/\_\
-""", r"""
-                /\
-  .~~~~.______./ o\__
- (__.---'       .___>
-       \_\-/__\/_/
-"""]
-FOX_MASK = [r"""
-                rr
-  rrrrWrrrrrrrrr  rrr
- WWWrrrrr       rrrrk
-""", r"""
-                rr
-  rrrrWrrrrrrrrr  rrr
- WWWrrrrr       rrrrk
-"""]
+def FOX_PAINT(x, y, ch):
+    if x <= 8 and 1 <= y <= 2:
+        return "W"                      # white tip to the tail
+    if y >= 4 or ch == ">":
+        return "k"                      # dark legs and nose
+    return None
+
 
 FARMER = [r"""
    _[_]_
@@ -727,9 +755,9 @@ BUTTERFLY = ["}{", "><"]
 # Species, built once
 # ---------------------------------------------------------------------------
 
-def _pair(arts, color="w", masks=None, solid=True):
-    return (frames(arts, color, masks, solid),
-            frames(arts, color, masks, solid, flip=True))
+def _pair(arts, color="w", masks=None, solid=True, paint=None):
+    return (frames(arts, color, masks, solid, paint=paint),
+            frames(arts, color, masks, solid, flip=True, paint=paint))
 
 
 SPECIES = {}
@@ -739,28 +767,28 @@ def build_species():
     if SPECIES:
         return SPECIES
     S = SPECIES
-    S["cow"] = dict(walk=_pair(COW, "W", COW_MASK), speed=(1.5, 3),
-                    sound="moo", idle=_pair(COW_GRAZE, "W", COW_GRAZE_MASK),
+    S["cow"] = dict(walk=_pair(COW, "W", paint=COW_PAINT), speed=(1.5, 3),
+                    sound="moo", idle=_pair(COW_GRAZE, "W", paint=COW_PAINT),
                     weight=4)
-    S["sheep"] = dict(walk=_pair(SHEEP, "W"), speed=(1.5, 3), sound="baa",
-                      weight=4)
-    S["pig"] = dict(walk=_pair(PIG, "m"), speed=(1.5, 3.5), sound="oink",
-                    weight=3)
-    S["horse"] = dict(walk=_pair(HORSE, "y", HORSE_MASK), speed=(3, 7),
-                      sound="neigh", weight=2)
-    S["goat"] = dict(walk=_pair(GOAT, "W"), speed=(2, 4), sound="meh",
-                     weight=2)
-    S["chicken"] = dict(walk=_pair(CHICKEN, "W", CHICKEN_MASK),
+    S["sheep"] = dict(walk=_pair(SHEEP, "W", paint=SHEEP_PAINT),
+                      speed=(1.5, 3), sound="baa", weight=4)
+    S["pig"] = dict(walk=_pair(PIG, "M", paint=PIG_PAINT), speed=(1.5, 3.5),
+                    sound="oink", weight=3)
+    S["horse"] = dict(walk=_pair(HORSE, "y", paint=HORSE_PAINT),
+                      speed=(3, 7), sound="neigh", weight=2)
+    S["goat"] = dict(walk=_pair(GOAT, "W", paint=GOAT_PAINT), speed=(2, 4),
+                     sound="meh", weight=2)
+    S["chicken"] = dict(walk=_pair(CHICKEN, "W", paint=CHICKEN_PAINT),
                         speed=(2, 4), sound="cluck",
-                        idle=_pair(CHICKEN_PECK, "W", CHICKEN_PECK_MASK),
+                        idle=_pair(CHICKEN_PECK, "W", paint=CHICKEN_PAINT),
                         weight=3)
-    S["duck"] = dict(walk=_pair(DUCK, "W", DUCK_MASK), speed=(1.5, 3),
+    S["duck"] = dict(walk=_pair(DUCK, "W", paint=DUCK_PAINT), speed=(1.5, 3),
                      sound="quack", weight=2)
-    S["cat"] = dict(walk=_pair(CAT, "y"), speed=(2, 4), sound="mew",
-                    weight=1)
+    S["cat"] = dict(walk=_pair(CAT, "y", paint=CAT_PAINT), speed=(2, 4),
+                    sound="mew", weight=1)
     S["chick"] = dict(walk=_pair(CHICK, "Y"))
-    S["dog"] = dict(walk=_pair(DOG, "y"))
-    S["fox"] = dict(walk=_pair(FOX, "r", FOX_MASK))
+    S["dog"] = dict(walk=_pair(DOG, "y", paint=DOG_PAINT))
+    S["fox"] = dict(walk=_pair(FOX, "r", paint=FOX_PAINT))
     S["farmer"] = dict(walk=_pair(FARMER, "W", FARMER_MASK))
     S["tractor"] = dict(walk=_pair(TRACTOR, "r", TRACTOR_MASK))
     S["balloon"] = dict(walk=_pair(BALLOON, "r", BALLOON_MASK))
@@ -882,7 +910,7 @@ class Farm:
 
     def herd_size(self):
         area = self.width * (self.field_bottom - self.field_top)
-        return max(2, min(14, area // 450))
+        return max(2, min(14, area // 700))
 
     def add_cloud(self, x=None):
         art = random.choice(self.species["clouds"])
@@ -953,7 +981,8 @@ class Farm:
                 x = hen.x - 4 - i * 4
             else:
                 x = hen.x + hen.width + 1 + i * 4
-            chick = Follower(cr if hen.speed > 0 else cl, x, hen.y + 2,
+            chick = Follower(cr if hen.speed > 0 else cl, x,
+                             hen.y + hen.height - cr[0].height,
                              hen.z - 1, hen.speed)
             hen.followers.append(chick)
             self.add(chick)
