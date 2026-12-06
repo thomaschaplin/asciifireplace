@@ -18,7 +18,7 @@ class Asciifireplace < Formula
   homepage "https://github.com/thomaschaplin/asciifireplace"
   url "https://github.com/thomaschaplin/asciifireplace/archive/refs/tags/v{version}.tar.gz"
   sha256 "{sha256}"
-  license "GPL-2.0-or-later"
+  license "MIT"
 
   depends_on "python@3.15"
 

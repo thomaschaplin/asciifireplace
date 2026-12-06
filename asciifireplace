@@ -9,7 +9,7 @@ are put on, and sparks drift up the chimney.
 Keys:  q quit   p pause   l add a log   r redraw
 
 Copyright (C) 2026 Thomas Chaplin
-Licensed under the GNU GPL, version 2 or later. See COPYING.
+Licensed under the MIT License. See LICENSE.
 """
 
 import curses
@@ -17,7 +17,7 @@ import random
 import sys
 import time
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 FPS = 20
 
 COLORS = {
