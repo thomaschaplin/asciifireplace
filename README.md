@@ -7,7 +7,7 @@
   <a href="https://github.com/thomaschaplin/asciifireplace/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/thomaschaplin/asciifireplace"></a>
   <img alt="Python 3.8+" src="https://img.shields.io/badge/python-3.8%2B-blue">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen">
-  <a href="COPYING"><img alt="License: GPL v2+" src="https://img.shields.io/badge/license-GPL%20v2%2B-orange"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
 </p>
 
 <p align="center">
@@ -147,4 +147,4 @@ Kirk Baucom. No code is shared with it.
 
 ## License
 
-GPL v2 or later. See [COPYING](COPYING).
+MIT. See [LICENSE](LICENSE).
