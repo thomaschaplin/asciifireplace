@@ -1,0 +1,50 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # Optional. When set (a token that can push to thomaschaplin/homebrew-tap),
+      # the Homebrew formula is updated; when absent, that step is skipped.
+      HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the version matches the tag
+        run: |
+          want="asciifireplace ${GITHUB_REF_NAME#v}"
+          got="$(python3 asciifireplace --version)"
+          if [ "$got" != "$want" ]; then
+            echo "::error::asciifireplace --version says '$got', but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - run: python3 -m unittest discover tests
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+      - name: Update the Homebrew formula
+        if: env.HOMEBREW_TAP_GITHUB_TOKEN != ''
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          url="https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${GITHUB_REF_NAME}.tar.gz"
+          sha256="$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)"
+          git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_GITHUB_TOKEN}@github.com/thomaschaplin/homebrew-tap" tap
+          mkdir -p tap/Formula
+          python3 scripts/homebrew/formula.py "$version" "$sha256" > tap/Formula/asciifireplace.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/asciifireplace.rb
+          git commit -m "asciifireplace ${version}"
+          git push

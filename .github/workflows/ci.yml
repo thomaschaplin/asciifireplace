@@ -1,0 +1,29 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        # the oldest and the newest Python it supports
+        python: ["3.8", "3.15"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Run the tests
+        run: ~/.local/bin/uv run --no-project --python ${{ matrix.python }} python -m unittest discover tests -v
+      - name: Smoke test the command line
+        run: |
+          ~/.local/bin/uv run --no-project --python ${{ matrix.python }} python asciifireplace --version
+          ~/.local/bin/uv run --no-project --python ${{ matrix.python }} python asciifireplace --snapshot
