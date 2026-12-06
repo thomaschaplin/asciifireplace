@@ -1,0 +1,29 @@
+name: homebrew
+
+# Installs asciifireplace from the tap, the way a user would, and runs the
+# formula's own test. Runs after each release, or by hand.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Put brew on the PATH
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - run: brew install thomaschaplin/tap/asciifireplace
+      - run: brew test asciifireplace
+      - run: brew audit --strict thomaschaplin/tap/asciifireplace
+      - run: asciifireplace --version

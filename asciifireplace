@@ -17,7 +17,7 @@ import random
 import sys
 import time
 
-VERSION = "1.0"
+VERSION = "1.0.0"
 FPS = 20
 
 COLORS = {
@@ -186,44 +186,41 @@ class Fireplace:
         W, H = self.width, self.height
         if not self.framed:
             return
-        # brick wall
-        for y in range(H):
-            shift = 0 if y % 2 else 3
-            for x in range(W):
-                bg.put(x, y, "|" if (x + shift) % 6 == 0 else "_", "r")
-
         fx, fw, side = self.fx, self.fw, self.side
         my, hy = self.mantel_y, self.hearth_y
-        # stone surround: big grey blocks, two rows tall
-        for y in range(my + 2, hy):
-            course = (y - my) // 2
-            shift = 0 if course % 2 else 4
-            bottom = (y - my) % 2 == 1
-            for x in range(fx, fx + fw):
-                joint = (x - fx + shift) % 8 == 0
-                bg.put(x, y, "|" if joint else "_" if bottom else " ", "w")
-        for y in range(my + 2, hy):
-            bg.put(fx, y, "|", "W")
-            bg.put(fx + fw - 1, y, "|", "W")
-        # the opening, with a lintel over it
-        bg.text(self.ox - 1, self.oy - 1, " " + "_" * self.ow + " ", "W")
+
+        def bricks(x0, x1, y0, y1):
+            for y in range(y0, y1):
+                shift = 0 if y % 2 else 3
+                for x in range(x0, x1):
+                    bg.put(x, y, "|" if (x + shift) % 6 == 0 else "_", "r")
+
+        # the chimney breast above the mantel, and the brick surround
+        # below it; the rest of the wall is left dark
+        bricks(fx + 1, fx + fw - 1, 0, my)
+        bricks(fx, fx + fw, my + 2, hy)
+        for y in range(0, my):
+            bg.put(fx, y, "|", "r")
+            bg.put(fx + fw - 1, y, "|", "r")
+        # the opening, framed in stone
+        bg.text(self.ox - 1, self.oy - 1, " " + "_" * self.ow + " ", "w")
         for y in range(self.oy, hy):
-            bg.text(self.ox - 1, y, "|" + " " * self.ow + "|", "W")
-        # mantel shelf
+            bg.text(self.ox - 1, y, "|" + " " * self.ow + "|", "w")
+        # mantel shelf, with corbels under it
         mx, mw = fx - 3, fw + 6
         bg.text(mx, my, " " + "_" * (mw - 2) + " ", "y")
         bg.text(mx, my + 1, "[" + "_" * (mw - 2) + "]", "y")
-        # corbels under the shelf
         bg.text(fx, my + 2, "\\" + "_" * (side - 2) + "/", "y")
         bg.text(fx + fw - side, my + 2, "\\" + "_" * (side - 2) + "/", "y")
-        # skirting and floor either side, then the hearth stone
+        # skirting board and floorboards either side
         bg.text(0, hy, "_" * W, "y")
-        bg.text(0, hy + 1, " " * W, "w")
+        for x in range(W):
+            bg.put(x, hy + 1, "|" if x % 9 == 4 else "_", "y")
+        # the hearth stone, which is also the bottom of the opening
         hx, hw = fx - 4, fw + 8
-        bg.text(hx, hy, " " + "_" * (hw - 2) + " ", "W")
-        bg.text(hx, hy + 1, "[" + "_" * (hw - 2) + "]", "W")
-        # the opening's bottom edge is the hearth too
-        bg.text(self.ox - 1, hy, "|" + "_" * self.ow + "|", "W")
+        bg.text(hx, hy, " " + "_" * (hw - 2) + " ", "w")
+        bg.text(hx, hy + 1, "[" + "_" * (hw - 2) + "]", "w")
+        bg.text(self.ox - 1, hy, "|" + "_" * self.ow + "|", "w")
 
     # -- logs -----------------------------------------------------------------
     def log_length(self):
@@ -324,7 +321,7 @@ class Fireplace:
         bottom, lumps, rnd = heat[oh - 1], self.lumps, random.random
         for x in range(ow):
             lumps[x] = max(0.6, min(1.2, lumps[x] + (rnd() - 0.5) * 0.12))
-            bottom[x] = source[x] * lumps[x] * (1.0 if rnd() < 0.55 else 0.35)
+            bottom[x] = source[x] * lumps[x] * (1.0 if rnd() < 0.7 else 0.45)
         # a draught that wanders, so the flames lean and sway
         self.wind += random.uniform(-0.08, 0.08)
         self.wind = max(-0.6, min(0.6, self.wind * 0.98))
@@ -336,7 +333,7 @@ class Fireplace:
         # one log, 60% with two and 85% with three
         target = sum(log.power() for log in self.logs) + 0.6 * self.flare
         self.strength += (target - self.strength) * min(1.0, dt * 1.2)
-        reach = 0.16 + 0.17 * max(0.5, self.strength)
+        reach = 0.18 + 0.17 * max(0.5, self.strength)
         cool = 0.75 / max(4.0, oh * reach)
         last = ow - 1
         for y in range(oh - 1):
